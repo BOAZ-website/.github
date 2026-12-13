@@ -12,13 +12,15 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-7A64F9?style=for-the-badge&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7A64F9?style=for-the-badge&logo=vite&logoColor=white)
 ![TanStack Query](https://img.shields.io/badge/TanStack_Query-7A64F9?style=for-the-badge&logo=reactquery&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-7A64F9?style=for-the-badge&logo=tailwindcss&logoColor=white)
 
 **Backend**
 
-![Java](https://img.shields.io/badge/Java_21-1A1A1A?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot_3-1A1A1A?style=for-the-badge&logo=springboot&logoColor=white)
-![JPA](https://img.shields.io/badge/JPA_·_Hibernate-1A1A1A?style=for-the-badge&logo=hibernate&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-1A1A1A?style=for-the-badge&logo=mysql&logoColor=white)
+![Java](https://img.shields.io/badge/Java_21-3D3D3D?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3-3D3D3D?style=for-the-badge&logo=springboot&logoColor=white)
+![JPA](https://img.shields.io/badge/JPA_·_Hibernate-3D3D3D?style=for-the-badge&logo=hibernate&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-3D3D3D?style=for-the-badge&logo=mysql&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring_Security-3D3D3D?style=for-the-badge&logo=springsecurity&logoColor=white)
 
 **Infrastructure**
 
