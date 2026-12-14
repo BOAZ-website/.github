@@ -1,6 +1,6 @@
 ## BOAZ Tech 🩵
 
-> 국내 최초 빅데이터 연합동아리 BOAZ를 위한 Product를 만드는 서비스운영팀 Organization
+> 국내 최초 빅데이터 연합동아리 BOAZ를 위한 Product를 만드는 서비스운영팀 Organization.
 >
 > 👉 [우리 서비스운영팀의 문화](https://github.com/BOAZ-website/engineering-playbook/blob/main/org/culture.md)
 
