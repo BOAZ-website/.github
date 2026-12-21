@@ -181,7 +181,8 @@ const CHECKS = {
       || reviews.some(r => r.user && r.user.login !== pr.user.login);
     const fails = [];
     if (!hasReviewer) fails.push('리뷰어(Reviewer)를 지정해 주세요.');
-    if (info.assignees.length < 1) fails.push('담당자(Assignee)를 지정해 주세요.');
+    // Dependabot PR은 작성자가 봇이라 정리 단계에서 담당자를 자동 지정하지 않으므로 면제함. 처리 담당은 저장소 담당 팀(engineering-playbook conventions/repos.md "보안 설정")
+    if (info.assignees.length < 1 && info.user !== DEPENDABOT) fails.push('담당자(Assignee)를 지정해 주세요.');
     return { msg: fails.join(' '), fails };
   },
 
