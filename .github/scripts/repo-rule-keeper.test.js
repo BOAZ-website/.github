@@ -12,7 +12,8 @@ function mock() {
       context: { repo: { owner: 'BOAZ-website', repo: 'sample' } },
       github: {
         paginate: async () => [],
-        rest: { pulls: { listReviews: () => {} }, issues: { get: async ({ issue_number }) => {
+        rest: { pulls: { listReviews: () => {}, get: async () => ({ data: { user: { login: 'x' }, requested_reviewers: [{ login: 'r' }], requested_teams: [] } }) },
+          issues: { listEventsForTimeline: () => {}, get: async ({ issue_number }) => {
           calls.push(issue_number);
           if (issue_number === 1) return { data: { body: '- [ ] 남은 일' } };
           const e = new Error('Not Found'); e.status = 404; throw e;
@@ -46,6 +47,12 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   // 판정 지문: Dependabot PR은 본문의 참조로 이슈를 조회하지 않음(조회 실패·본문 변경이 필수 검사를 막지 않게)
   m = mock(); await fpOf(m.d, raw(DB, ONE)); assert.deepStrictEqual(m.calls, []);
   m = mock(); await fpOf(m.d, raw('someone', ONE)); assert.deepStrictEqual(m.calls, [1]);
+
+  // 담당자: Dependabot PR은 담당자 없이 통과(리뷰어는 지정된 상태), 사람 PR은 기존대로 담당자 필요
+  const people = (user, assignees) => ({ number: 7, user, assignees });
+  assert.deepStrictEqual((await CHECKS.people(mock().d, people(DB, []))).fails, []);
+  assert.deepStrictEqual((await CHECKS.people(mock().d, people('someone', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
+  assert.deepStrictEqual((await CHECKS.people(mock().d, people('github-actions[bot]', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
 
   console.log('repo-rule-keeper 검사 통과');
 })().catch(e => { console.error(e); process.exit(1); });
