@@ -1,0 +1,5 @@
+{
+  "name": "repo-rule-keeper (Issue)",
+  "description": "BOAZ-website 공통 이슈 규칙 검사(제목, 라벨, 담당자)와 댓글로 PR 재검사",
+  "categories": ["Automation"]
+}

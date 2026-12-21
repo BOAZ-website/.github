@@ -1,0 +1,58 @@
+# repo-rule-keeper 비공개 저장소용 PR 규칙 검사 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# 비공개 저장소 호출 파일은 이 파일을 부름. "규칙 검사" 잡 하나만 있어 PR 체크 목록에 건너뛴 잡이 보이지 않음(#218)
+# 비공개 저장소는 Actions 사용 시간을 잡마다 1분 단위로 올림해 세므로 검사를 잡 하나로 실행함(#213)
+# 검사 코드와 판정은 공개 저장소용 원본(repo-rule-keeper.yml)과 같음(.github/scripts/repo-rule-keeper.js의 single)
+# 단계는 repo-rule-keeper.yml과 같고 규칙별 커밋 상태(RRK_RULE_STATUS)만 쓰지 않음. 한쪽을 고치면 다른 쪽도 같이 고침
+# 코드를 받기 전에 "검사 중"(pending)을 먼저 기록하고, 받기·판정이 실패하거나 실행이 취소되어 끝나지 못하면 대체 단계가 실패로 기록함
+name: repo-rule-keeper PR 비공개 (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: "검사할 PR 번호. 0이면 이벤트의 PR"
+        type: number
+        default: 0
+
+jobs:
+  single:
+    name: 규칙 검사
+    runs-on: ubuntu-latest
+    steps:
+      - id: pending
+        uses: actions/github-script@v7
+        env:
+          RRK_PR: ${{ inputs.pr }}
+        with:
+          script: |
+            const { owner, repo } = context.repo, p = context.payload;
+            const n = Number(process.env.RRK_PR) || p.pull_request?.number || (p.issue?.pull_request ? p.issue.number : 0);
+            if (!n) return;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: n });
+            const ctx = pr.base.ref === pr.base.repo.default_branch ? 'repo-rule-keeper' : `repo-rule-keeper (${pr.base.ref})`;
+            core.setOutput('number', String(n)); core.setOutput('sha', pr.head.sha); core.setOutput('ctx', ctx);
+            if (pr.state === 'open') await github.rest.repos.createCommitStatus({ owner, repo, sha: pr.head.sha, context: ctx, state: 'pending',
+              description: '규칙을 검사하고 있습니다.', target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}` });
+      - uses: actions/checkout@v5
+        with: { repository: BOAZ-website/.github, ref: "${{ job.workflow_sha || 'job-workflow-sha-missing' }}", path: .rrk, sparse-checkout: .github/scripts, persist-credentials: false }
+      - id: run
+        uses: actions/github-script@v7
+        env:
+          RRK_PR: ${{ inputs.pr }}
+        with:
+          script: await require(`${process.env.GITHUB_WORKSPACE}/.rrk/.github/scripts/repo-rule-keeper.js`).single({ github, context, core })
+      - if: ${{ (failure() || cancelled()) && steps.run.outputs.done != 'true' }}
+        uses: actions/github-script@v7
+        env:
+          NUMBER: ${{ steps.pending.outputs.number }}
+          SHA: ${{ steps.pending.outputs.sha }}
+          CTX: ${{ steps.pending.outputs.ctx }}
+        with:
+          script: |
+            // 코드 받기나 판정이 끝나지 못함: 같은 커밋이 아직 열린 PR의 head일 때만 실패로 기록(새 커밋은 새 실행이 기록)
+            const { owner, repo } = context.repo;
+            if (!process.env.SHA || !process.env.NUMBER) { core.warning('PR을 찾지 못해 상태를 기록하지 않습니다.'); return; }
+            const { data: cur } = await github.rest.pulls.get({ owner, repo, pull_number: Number(process.env.NUMBER) });
+            if (cur.state !== 'open' || cur.head.sha !== process.env.SHA) return;
+            await github.rest.repos.createCommitStatus({ owner, repo, sha: process.env.SHA, context: process.env.CTX, state: 'failure',
+              description: '검사를 끝내지 못했습니다. 검사를 다시 실행해 주세요.', target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}` });
