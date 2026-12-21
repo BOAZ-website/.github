@@ -1,0 +1,10 @@
+# 재사용 워크플로·검사 코드·호출 견본·저장소 공통 견본·CODEOWNERS 변경은 master 팀(서비스운영팀장) 승인 필수(engineering-playbook conventions/repos.md "룰셋 표준")
+# 조직 프로필(profile/)은 소유자 지정 없음
+
+/.github/workflows/ @BOAZ-website/master
+/.github/scripts/ @BOAZ-website/master
+/.github/ISSUE_TEMPLATE/ @BOAZ-website/master
+/.github/PULL_REQUEST_TEMPLATE.md @BOAZ-website/master
+/workflow-templates/ @BOAZ-website/master
+/templates/ @BOAZ-website/master
+/.github/CODEOWNERS @BOAZ-website/master

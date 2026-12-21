@@ -1,0 +1,5 @@
+{
+  "name": "repo-rule-keeper (PR)",
+  "description": "BOAZ-website 공통 PR 규칙 검사(제목, 대상 브랜치, 이슈 연결, 담당자·리뷰어, 체크리스트). 비공개 저장소는 파일 안내대로 private 원본을 부름",
+  "categories": ["Automation"]
+}
