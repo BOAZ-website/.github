@@ -159,9 +159,10 @@ jobs:
                   after = c.pageInfo.hasNextPage ? c.pageInfo.endCursor : null;
                 } while (after);
                 // 기본 브랜치가 아닌 곳을 향한 PR은 Development 연결(closedByPullRequestsReferences)에 잡히지 않으므로 본문의 Closes로 찾음(PR 검사와 같은 정규식)
+                // Dependabot PR은 본문(패키지 릴리스 노트)의 #번호가 이 저장소 이슈가 아니므로 찾지 않음(PR 검사의 Dependabot 예외와 같은 기준). PR에 직접 단 댓글의 재검사는 위에서 그대로 함
                 const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:([\w.-]+)\/([\w.-]+))?#(\d+)/gi;
                 const open = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
-                nums.push(...open.filter(x => x.base.ref !== p.repository.default_branch && [...(x.body || '').replace(/<!--[\s\S]*?-->/g, '').matchAll(CLOSES)]
+                nums.push(...open.filter(x => x.base.ref !== p.repository.default_branch && x.user?.login !== 'dependabot[bot]' && [...(x.body || '').replace(/<!--[\s\S]*?-->/g, '').matchAll(CLOSES)]
                   .some(([, o, r, num]) => Number(num) === p.issue.number && (!(o || r) || `${o}/${r}`.toLowerCase() === `${owner}/${repo}`.toLowerCase()))).map(x => x.number));
               }
               return [...new Set(nums)];

@@ -10,13 +10,14 @@ const stripComments = s => (s || '').replace(/<!--[\s\S]*?-->/g, '');
 // Dependabot PR은 연결할 이슈가 없고, 본문의 패키지 릴리스 노트에 든 "fixes #123"이 이 저장소 이슈로 읽힐 수 있어 Closes를 읽지 않음
 // 작성자 계정으로 판정함. [bot]으로 끝나는 계정 이름은 사람이 만들 수 없음(브랜치 이름은 누구나 만들 수 있어 쓰지 않음)
 const DEPENDABOT = 'dependabot[bot]';
-const closesOf = pr => pr.user === DEPENDABOT ? [] : [...stripComments(pr.body).matchAll(CLOSES)];
+// user는 작성자 계정 이름. 검사 입력(pr.user)과 GitHub API 원본(x.user.login) 모두 이 함수로 판정함
+const closesOf = (user, body) => user === DEPENDABOT ? [] : [...stripComments(body).matchAll(CLOSES)];
 const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연결', people: '담당자·리뷰어', checklist: '체크리스트' };
 
 // 판정에 쓰는 입력만 모은 지문. updated_at은 봇 댓글·라벨처럼 재검사를 부르지 않는 변경에도 바뀌어 pending이 남으므로 쓰지 않음
 async function fpOf({ github, context }, x) {
   const { owner, repo } = context.repo;
-  const ref = [...stripComments(x.body).matchAll(CLOSES)];
+  const ref = closesOf(x.user?.login, x.body);
   const iss = ref.length === 1 && (!(ref[0][1] || ref[0][2]) || `${ref[0][1]}/${ref[0][2]}`.toLowerCase() === `${owner}/${repo}`.toLowerCase()) ? Number(ref[0][3]) : 0;
   const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: x.number });
   return JSON.stringify([x.head.sha, x.base.ref, x.title, x.body || '', x.assignees.map(a => a.login).sort(),
@@ -142,7 +143,7 @@ const CHECKS = {
   },
 
   async closes({ github, context }, pr) {
-    const closes = closesOf(pr);
+    const closes = closesOf(pr.user, pr.body);
     // 면제는 제목이 아니라 브랜치로 판정: 기본 브랜치가 아닌 대상, 또는 소스가 dev(릴리스)·hotfix/*(대상 브랜치 검사와 같은 기준). Dependabot PR도 면제
     const exempt = pr.baseRef !== pr.defaultBranch || pr.headRef === 'dev' || /^hotfix\//i.test(pr.headRef) || pr.user === DEPENDABOT;
     const fails = [];
@@ -189,7 +190,7 @@ const CHECKS = {
     const norm = s => s.replace(/[`*_]/g, '').replace(/\s+/g, ' ').trim();
     // 미체크 항목만 뽑음. 사유 댓글은 보지 않음(결정 0019). 못 한 일은 하위 이슈로 나누고 항목 뒤에 사유·후속 이슈를 적어 체크함(#222)
     const items = b => stripComments(b).replace(/```[\s\S]*?```/g, '').split('\n').map(l => l.match(/^\s*[-*] \[ \]\s+(\S.*)$/)).filter(Boolean).map(m => norm(m[1]));
-    const closes = closesOf(pr);
+    const closes = closesOf(pr.user, pr.body);
     const fails = [];
 
     const prMiss = items(pr.body);
@@ -318,4 +319,4 @@ async function single(d) {
   if (pr && fails.length) d.core.setFailed(fails.join(' '));
 }
 
-module.exports = { single, CHECKS }; // CHECKS는 repo-rule-keeper.test.js용
+module.exports = { single, CHECKS, fpOf }; // CHECKS·fpOf는 repo-rule-keeper.test.js용
