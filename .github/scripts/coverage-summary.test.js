@@ -58,6 +58,11 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   assert.strictEqual(ops[0][0], 'create'); assert.ok(ops[0][1].includes('**80.00%**') && ops[0][1].includes('Patch coverage is'));
   assert.deepStrictEqual(ops[1], ['min', 'N9']);
 
+  // hider를 넘기면 접기는 hider로만 함(앱 토큰은 Issues 쓰기만 있어 PR 댓글을 접지 못함, #37)
+  ops = []; const hidden = [];
+  await run({ github: fakeGithub([{ id: 9, node_id: 'N9', updated_at: '2026-12-22T08:01:00Z', user: { login: 'codecov[bot]', type: 'Bot' }, body: cc }], ops), hider: { graphql: async (q, v) => hidden.push(v.id) }, context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 1 });
+  assert.strictEqual(ops.length, 1); assert.strictEqual(ops[0][0], 'create'); assert.deepStrictEqual(hidden, ['N9']);
+
   // 푸시 뒤 갱신을 기다리다 새 내용이 오면 그 내용을 씀
   ops = []; let calls = 0;
   const stale = { id: 9, node_id: 'N9', updated_at: '2026-12-22T07:59:00Z', user: { login: 'codecov[bot]', type: 'Bot' }, body: cc.replace('55.88%', '10.00%') };
