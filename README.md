@@ -16,7 +16,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/dependabot-approve.yml` | Dependabot PR 중 minor·patch 업데이트를 조직 GitHub App `dependa-approvebot`이 승인함. GitHub Actions 업데이트도 승인하지만, 워크플로 파일 변경이라 `master` 팀 승인이 따로 있어야 머지됨 |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
-| `.github/actions/coverage-comment/` | 저장소 전체 커버리지와 기준 브랜치 대비 변화를 PR 댓글 하나로 남기고 커밋마다 갱신하는 공통 액션. 수치는 Codecov API에서 가져옴(바꾼 줄의 커버리지는 Codecov 댓글이 보여 줌). 테스트를 돌린 잡의 커버리지 업로드 뒤에 부름 |
+| `.github/actions/coverage-comment/` | 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 PR 댓글 하나로 남기고 커밋마다 갱신하는 공통 액션. 전체 수치는 Codecov API에서, 바꾼 줄의 커버리지는 Codecov 댓글에서 옮겨 오고 원래 Codecov 댓글은 접음. 테스트를 돌린 잡의 커버리지 업로드 뒤에 부름 |
 | `.github/scripts/` | repo-rule-keeper 검사 코드, 커버리지 댓글 코드와 각 테스트 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
