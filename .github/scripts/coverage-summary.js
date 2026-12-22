@@ -88,7 +88,7 @@ function render({ head, base, source, baseRef, codecovUrl, patch }) {
     source === 'codecov'
       ? '수치는 Codecov 리포트와 같음. 새 커밋을 올리면 이 댓글이 갱신됨'
       : '⚠️ Codecov 처리가 끝나지 않아 커버리지 결과 파일로 계산한 수치임(Codecov와 몇 %p 다를 수 있음)',
-    patch ? codecovPatchSection(patch) : '\n바꾼 줄의 커버리지는 Codecov 댓글을 봄(아직 이번 커밋 내용으로 갱신되지 않음)',
+    patch ? codecovPatchSection(patch) : '\n바꾼 줄의 커버리지는 Codecov 댓글이 달리면 다음 커밋 때 함께 표시됨',
   ].join('\n').trimEnd();
 }
 
@@ -107,8 +107,9 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
   }
   const base = await codecovTotals(slug, pr.base.sha);
 
-  // 이번 푸시(이벤트 시점의 PR 갱신 시각) 뒤에 갱신된 Codecov 댓글만 이번 커밋 내용으로 봄
-  // ponytail: Codecov 댓글에 커밋 SHA가 없어 시각으로 판단함. 푸시 직후 지난 커밋 처리가 끝나면 지난 내용이 붙을 수 있음
+  // 이번 푸시(이벤트 시점의 PR 갱신 시각) 뒤에 Codecov 댓글이 갱신되기를 기다림
+  // Codecov는 내용이 같으면 댓글을 고치지 않으므로, 끝내 갱신되지 않으면 내용이 같다고 보고 기존 댓글을 씀
+  // ponytail: Codecov 댓글에 커밋 SHA가 없어 시각으로 판단함. Codecov 댓글이 1분 넘게 늦게 갱신되면 지난 내용이 붙을 수 있음
   const pushedAt = Date.parse(pr.updated_at);
   const isFresh = (c) => isCodecov(c) && Date.parse(c.updated_at) >= pushedAt;
   const listComments = () => github.paginate(github.rest.issues.listComments, { ...slug, issue_number: pr.number, per_page: 100 });
@@ -117,7 +118,7 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     await sleep(delayMs);
     comments = await listComments();
   }
-  const codecov = comments.find(isFresh);
+  const codecov = comments.find(isFresh) ?? comments.find(isCodecov);
 
   const body = render({
     head, base, source, baseRef: pr.base.ref,
@@ -134,7 +135,7 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR 또는 pull-requests: write 누락)');
     return;
   }
-  // 이번 커밋 내용을 옮겨 담았을 때만 원래 Codecov 댓글을 접음
+  // 내용을 옮겨 담았으니 원래 Codecov 댓글은 접음(이미 접혀 있어도 다시 요청해도 됨)
   if (codecov?.node_id) {
     try {
       await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: codecov.node_id });
