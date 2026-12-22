@@ -2,12 +2,13 @@
 # 코드: .github/scripts/coverage-summary.js. 규칙: engineering-playbook conventions/repos.md "Codecov"
 #
 # Codecov 무료 요금제 댓글은 바꾼 줄(patch)만 보여 주고 전체 커버리지는 보여 주지 않아 직접 남김(2026-12-22 PM 결정)
+# 한 댓글에서 보도록 Codecov 댓글 본문을 아래쪽에 옮겨 담고, 원래 Codecov 댓글은 접음
 # 커버리지 업로드 단계 뒤에 둠. Codecov 처리를 최대 3분 기다리고, 끝나지 않으면 결과 파일로 계산한 수치를 씀(몇 %p 다를 수 있음)
 # 테스트를 돌린 같은 잡에서 결과 파일을 만든 뒤 부름. 잡 권한에 pull-requests: write가 필요함
 # PR 이벤트에서만 동작함. 정보 표시라 실패해도 CI를 실패시키지 않음
 # 지원 형식: jacoco XML(.xml), lcov(그 밖의 확장자)
 name: coverage-comment
-description: 저장소 전체 커버리지(Codecov 수치)와 기준 브랜치 대비 변화를 PR 댓글로 남기고 커밋마다 갱신함
+description: 전체 커버리지(Codecov 수치, 기준 브랜치 대비 변화)와 바꾼 줄의 커버리지(Codecov 댓글 내용)를 PR 댓글 하나로 남기고 커밋마다 갱신함
 
 inputs:
   file:
