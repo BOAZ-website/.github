@@ -1,4 +1,4 @@
-# dependabot-approve: Dependabot의 minor·patch PR을 봇(github-actions)이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# dependabot-approve: Dependabot의 minor·patch PR을 조직 GitHub App dependa-approvebot이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
 # 호출 파일 견본: workflow-templates/dependabot-approve.yml (저장소 .github/workflows/에 같은 이름으로 복사)
 # 규칙: engineering-playbook conventions/repos.md "보안 설정"
 #
@@ -7,8 +7,10 @@
 #   묶음 PR은 묶인 업데이트 중 가장 큰 종류로 판정함(fetch-metadata update-type). major와 Actions 업데이트는 사람이 승인함
 #   fetch-metadata는 첫 커밋이 Dependabot의 서명된 커밋인지 확인함. 처리 담당이 뒤에 커밋을 올려도 다시 승인함(2026-12-22 PM 결정)
 # 새 커밋이 올라오면 룰셋이 이전 승인을 무효로 하므로 커밋마다 다시 승인함. 같은 커밋에 이미 승인했으면 건너뜀
-# 봇의 승인은 다른 워크플로를 실행하지 않음. repo-rule-keeper는 Dependabot PR의 리뷰어 검사를 면제해 다시 검사하지 않아도 통과함(v1.4.0)
-# 조직·저장소 설정 "Allow GitHub Actions to create and approve pull requests"가 켜져 있어야 승인할 수 있음
+# 승인 계정: 조직 GitHub App dependa-approvebot(리뷰어 칸에 dependa-approvebot[bot]과 앱 아이콘이 보임). 앱 개인 키는 호출 저장소의 Dependabot 시크릿
+#   APPROVE_BOT_PRIVATE_KEY에 있고 호출 파일이 secrets: inherit로 넘김. Dependabot이 실행한 워크플로는 Dependabot 시크릿만 읽음
+#   앱 토큰은 actions/create-github-app-token으로 이 저장소용으로만 받고, 잡이 끝나면 회수됨
+# repo-rule-keeper는 Dependabot PR의 리뷰어 검사를 면제함(v1.4.0)
 # 봇은 코드 소유자가 될 수 없음. 바뀐 파일에 코드 소유자가 있으면(워크플로 파일, product-infra 전체 등) 봇의 승인만으로는 머지할 수 없음
 name: dependabot-approve (reusable)
 
@@ -29,13 +31,25 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
+      - name: 승인 봇 토큰 받기
+        id: token
+        if: >-
+          steps.meta.outputs.package-ecosystem != 'github_actions' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+           steps.meta.outputs.update-type == 'version-update:semver-patch')
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23ctrg62ci8vdLMRC7 # dependa-approvebot 앱의 Client ID(공개 값)
+          private-key: ${{ secrets.APPROVE_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: 승인
         if: >-
           steps.meta.outputs.package-ecosystem != 'github_actions' &&
           (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
            steps.meta.outputs.update-type == 'version-update:semver-patch')
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
@@ -43,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           done=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
-            --jq ".[] | select(.user.login == \"github-actions[bot]\" and .state == \"APPROVED\" and .commit_id == \"$SHA\") | .id")
+            --jq ".[] | select(.user.login == \"dependa-approvebot[bot]\" and .state == \"APPROVED\" and .commit_id == \"$SHA\") | .id")
           if [ -n "$done" ]; then echo "이 커밋은 이미 승인함"; exit 0; fi
           gh pr review "$PR" -R "$REPO" --approve \
             -b "Dependabot ${UPDATE_TYPE#version-update:semver-} 업데이트라 봇이 승인함. 필수 검사를 확인하고 처리 담당이 직접 머지해 주세요."
