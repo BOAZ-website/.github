@@ -1,0 +1,25 @@
+# 조직 공통 스크립트(.github/scripts) 테스트. 공통 액션·재사용 워크플로가 쓰는 코드를 바꿀 때 확인함
+name: script-tests
+
+on:
+  pull_request:
+    paths: ['.github/scripts/**', '.github/workflows/script-tests.yml']
+  push:
+    branches: [main]
+    paths: ['.github/scripts/**']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 스크립트 테스트
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node .github/scripts/repo-rule-keeper.test.js
+      - run: node .github/scripts/coverage-summary.test.js

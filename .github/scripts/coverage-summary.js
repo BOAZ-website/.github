@@ -1,5 +1,5 @@
-// PR 커버리지 댓글: 저장소 전체 커버리지를 PR 댓글 하나로 남기고 커밋마다 갱신함
-// 수치는 Codecov API에서 가져와 Codecov 화면과 같게 맞춤
+// PR 커버리지 댓글: 전체 커버리지와 바꾼 줄의 커버리지를 PR 댓글 하나로 남기고 커밋마다 갱신함
+// 전체 수치는 Codecov API에서 가져와 Codecov 화면과 같게 맞춤
 // 바꾼 줄의 커버리지(patch)는 공개 API로 받을 수 없어 Codecov 댓글 본문을 옮겨 담고, 원래 Codecov 댓글은 접음
 // Codecov 처리가 끝나지 않으면 커버리지 결과 파일(jacoco XML, lcov)로 계산한 수치를 대신 씀(계산 방식이 달라 몇 %p 차이 날 수 있음)
 // 호출: .github/actions/coverage-comment/action.yml. 테스트: node .github/scripts/coverage-summary.test.js
@@ -8,6 +8,7 @@ const fs = require('fs');
 
 const MARKER = '<!-- coverage-comment -->';
 const CODECOV_API = 'https://api.codecov.io/api/v2/github';
+const FETCH_TIMEOUT_MS = 10000;
 
 // jacoco XML: 맨 끝의 report 수준 counter가 전체 합계임
 function fromJacoco(xml) {
@@ -27,34 +28,47 @@ function fromLcov(text) {
   return { lines: make(sum('LF'), sum('LH')), branches: make(sum('BRF'), sum('BRH')) };
 }
 
-// 결과 파일 기준 수치를 Codecov 수치와 같은 모양({ coverage, hits, lines })으로 바꿈
+// 결과 파일 기준 수치를 Codecov 수치와 같은 모양({ coverage })으로 바꿈
 function fromFile(path) {
   const text = fs.readFileSync(path, 'utf8');
   const { lines } = path.endsWith('.xml') ? fromJacoco(text) : fromLcov(text);
   if (!lines) throw new Error(`커버리지 수치를 찾지 못함: ${path}`);
-  return { coverage: +((lines.covered / lines.total) * 100).toFixed(2), hits: lines.covered, lines: lines.total };
+  return { coverage: (lines.covered / lines.total) * 100 };
 }
 
-// Codecov 커밋 리포트의 전체 수치. 처리 중이거나 없으면 null
+// Codecov 커밋 리포트의 전체 수치. 처리 중이거나 없거나 네트워크 오류면 null
 async function codecovTotals(slug, sha, fetchImpl = fetch) {
-  const res = await fetchImpl(`${CODECOV_API}/${slug.owner}/repos/${slug.repo}/commits/${sha}/`);
-  if (!res.ok) return null;
-  const d = await res.json();
-  const t = d.totals;
-  if (d.state !== 'complete' || !t || typeof t.coverage !== 'number') return null;
-  return { coverage: t.coverage, hits: t.hits, lines: t.lines };
+  try {
+    const res = await fetchImpl(`${CODECOV_API}/${slug.owner}/repos/${slug.repo}/commits/${sha}/`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const d = await res.json();
+    const t = d.totals;
+    if (d.state !== 'complete' || !t || typeof t.coverage !== 'number') return null;
+    return { coverage: t.coverage };
+  } catch {
+    return null;
+  }
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor(fn, { tries, delayMs }) {
   for (let i = 0; i < tries; i++) {
     const v = await fn();
     if (v) return v;
-    if (i < tries - 1) await new Promise((r) => setTimeout(r, delayMs));
+    if (i < tries - 1) await sleep(delayMs);
   }
   return null;
 }
 
-const fmt = (n) => `${n.toFixed(2)}%`;
+const fmt = (n) => (Number.isFinite(n) ? `${n.toFixed(2)}%` : '-');
+
+// 반올림한 값으로 부호를 정해 -0.00%p 같은 표시를 막음
+function fmtDelta(head, base) {
+  if (!base || !Number.isFinite(head.coverage) || !Number.isFinite(base.coverage)) return '-';
+  const d = Number((head.coverage - base.coverage).toFixed(2));
+  return d === 0 ? '0.00%p' : `${d > 0 ? '+' : ''}${d.toFixed(2)}%p`;
+}
 
 // Codecov 댓글에서 제목 줄과 의견 요청 줄을 빼고 본문만 남김
 function codecovPatchSection(body) {
@@ -62,29 +76,25 @@ function codecovPatchSection(body) {
   return ['', '### 바꾼 줄의 커버리지', '', ...lines].join('\n').trimEnd();
 }
 
-function render({ head, base, source, sha, baseRef, codecovUrl, patch }) {
-  const delta = base ? head.coverage - base.coverage : null;
-  const deltaText = delta === null ? '-' : `${delta > 0 ? '+' : ''}${delta.toFixed(2)}%p`;
-  const icon = delta === null ? '' : delta > 0 ? ' 🔼' : delta < 0 ? ' 🔽' : '';
+function render({ head, base, source, baseRef, codecovUrl, patch }) {
   return [
     MARKER,
-    `## 📊 전체 커버리지 [Codecov](${codecovUrl})`,
+    `## 전체 커버리지 ([Codecov](${codecovUrl}))`,
     '',
-    `| | \`${baseRef}\` | 이 PR | 변화 |`,
-    '|---|---|---|---|',
-    `| 라인 커버리지 | ${base ? fmt(base.coverage) : '-'} | **${fmt(head.coverage)}** | ${deltaText}${icon} |`,
-    `| 커버된 줄 / 전체 줄 | ${base ? `${base.hits} / ${base.lines}` : '-'} | ${head.hits} / ${head.lines} | |`,
+    `| \`${baseRef}\` | 이 PR | 변화 |`,
+    '|---|---|---|',
+    `| ${base ? fmt(base.coverage) : '-'} | **${fmt(head.coverage)}** | ${fmtDelta(head, base)} |`,
     '',
     source === 'codecov'
-      ? `수치는 Codecov 리포트와 같음. 기준 커밋 \`${sha.slice(0, 7)}\`, 새 커밋을 올리면 이 댓글이 갱신됨`
-      : `⚠️ Codecov 처리가 끝나지 않아 커버리지 결과 파일로 계산한 수치임(Codecov와 몇 %p 다를 수 있음). 기준 커밋 \`${sha.slice(0, 7)}\``,
-    patch ? codecovPatchSection(patch) : '',
+      ? '수치는 Codecov 리포트와 같음. 새 커밋을 올리면 이 댓글이 갱신됨'
+      : '⚠️ Codecov 처리가 끝나지 않아 커버리지 결과 파일로 계산한 수치임(Codecov와 몇 %p 다를 수 있음)',
+    patch ? codecovPatchSection(patch) : '\n바꾼 줄의 커버리지는 Codecov 댓글을 봄(아직 이번 커밋 내용으로 갱신되지 않음)',
   ].join('\n').trimEnd();
 }
 
-// github-script에서 부름. 같은 표시가 있는 이전 댓글을 찾아 고치고, 없으면 새로 남김
 const isCodecov = (c) => c.user?.login === 'codecov[bot]';
 
+// github-script에서 부름. 같은 표시가 있는 이전 댓글을 찾아 고치고, 없으면 새로 남김
 async function run({ github, context, core, file, tries = 18, delayMs = 10000, codecovTries = 6 }) {
   const pr = context.payload.pull_request;
   if (!pr) return core.info('PR 이벤트가 아니라 건너뜀');
@@ -95,19 +105,22 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     core.warning('Codecov 리포트를 기다렸지만 처리되지 않아 결과 파일로 계산함');
     head = fromFile(file);
   }
-  const base = await codecovTotals(slug, pr.base.sha).catch(() => null);
+  const base = await codecovTotals(slug, pr.base.sha);
+
+  // 이번 푸시(이벤트 시점의 PR 갱신 시각) 뒤에 갱신된 Codecov 댓글만 이번 커밋 내용으로 봄
+  // ponytail: Codecov 댓글에 커밋 SHA가 없어 시각으로 판단함. 푸시 직후 지난 커밋 처리가 끝나면 지난 내용이 붙을 수 있음
+  const pushedAt = Date.parse(pr.updated_at);
+  const isFresh = (c) => isCodecov(c) && Date.parse(c.updated_at) >= pushedAt;
   const listComments = () => github.paginate(github.rest.issues.listComments, { ...slug, issue_number: pr.number, per_page: 100 });
-  // Codecov 댓글은 리포트 처리 직후에 달리므로 잠깐 기다림. 늦게 달리면 다음 커밋 때 반영됨
   let comments = await listComments();
-  if (source === 'codecov') {
-    for (let i = 1; i < codecovTries && !comments.some(isCodecov); i++) {
-      await new Promise((r) => setTimeout(r, delayMs));
-      comments = await listComments();
-    }
+  for (let i = 1; i < codecovTries && !comments.some(isFresh); i++) {
+    await sleep(delayMs);
+    comments = await listComments();
   }
-  const codecov = comments.find(isCodecov);
+  const codecov = comments.find(isFresh);
+
   const body = render({
-    head, base, source, sha: pr.head.sha, baseRef: pr.base.ref,
+    head, base, source, baseRef: pr.base.ref,
     codecovUrl: `https://app.codecov.io/gh/${slug.owner}/${slug.repo}/pull/${pr.number}`,
     patch: codecov?.body,
   });
@@ -121,7 +134,7 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR 또는 pull-requests: write 누락)');
     return;
   }
-  // 내용을 옮겨 담았으니 원래 Codecov 댓글은 접음(이미 접혀 있어도 다시 요청해도 됨)
+  // 이번 커밋 내용을 옮겨 담았을 때만 원래 Codecov 댓글을 접음
   if (codecov?.node_id) {
     try {
       await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: codecov.node_id });
@@ -131,4 +144,4 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
   }
 }
 
-module.exports = { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, render, run, MARKER };
+module.exports = { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtDelta, render, run, MARKER };
