@@ -57,8 +57,14 @@ async function run({ github, context, core, file }) {
   });
   const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: pr.number, per_page: 100 });
   const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.startsWith(MARKER));
-  if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
-  else await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body });
+  try {
+    if (mine) await github.rest.issues.updateComment({ ...context.repo, comment_id: mine.id, body });
+    else await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body });
+  } catch (e) {
+    // Dependabot·포크 PR은 토큰이 읽기 전용이라 댓글을 남길 수 없음
+    if (e.status !== 403) throw e;
+    core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR 또는 pull-requests: write 누락)');
+  }
 }
 
 module.exports = { fromJacoco, fromLcov, render, run, MARKER };
