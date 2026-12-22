@@ -1,0 +1,6 @@
+{
+  "name": "gradle-dependency-submission",
+  "description": "BOAZ-website Gradle 저장소의 의존성을 GitHub 의존성 그래프에 제출해 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하게 함",
+  "categories": ["Java", "Security"],
+  "filePatterns": ["build.gradle$", "build.gradle.kts$"]
+}
