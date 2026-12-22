@@ -48,16 +48,17 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   m = mock(); await fpOf(m.d, raw(DB, ONE)); assert.deepStrictEqual(m.calls, []);
   m = mock(); await fpOf(m.d, raw('someone', ONE)); assert.deepStrictEqual(m.calls, [1]);
 
-  // 담당자: Dependabot PR은 담당자 없이 통과(리뷰어는 지정된 상태), 사람 PR은 기존대로 담당자 필요
+  // 담당자: Dependabot PR도 사람 PR과 같이 담당자 필요(리뷰어는 지정된 상태)
   const people = (user, assignees) => ({ number: 7, user, assignees });
-  assert.deepStrictEqual((await CHECKS.people(mock().d, people(DB, []))).fails, []);
+  assert.deepStrictEqual((await CHECKS.people(mock().d, people(DB, []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
+  assert.deepStrictEqual((await CHECKS.people(mock().d, people(DB, ['someone']))).fails, []);
   assert.deepStrictEqual((await CHECKS.people(mock().d, people('someone', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
   assert.deepStrictEqual((await CHECKS.people(mock().d, people('github-actions[bot]', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
 
   // 리뷰어: Dependabot PR은 리뷰어·리뷰 없이 통과, 사람 PR은 기존대로 리뷰어 필요
   const none = mock();
   none.d.github.rest.pulls.get = async () => ({ data: { user: { login: 'x' }, requested_reviewers: [], requested_teams: [] } });
-  assert.deepStrictEqual((await CHECKS.people(none.d, { number: 7, user: DB, assignees: [] })).fails, []);
+  assert.deepStrictEqual((await CHECKS.people(none.d, { number: 7, user: DB, assignees: ['someone'] })).fails, []);
   assert.deepStrictEqual((await CHECKS.people(none.d, { number: 7, user: 'someone', assignees: ['someone'] })).fails, ['리뷰어(Reviewer)를 지정해 주세요.']);
 
   // 제목: [Deps](의존성 업데이트 PR) 통과, 목록에 없는 접두어는 실패
