@@ -14,7 +14,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `.github/workflows/repo-rule-keeper.yml` | PR 규칙 검사 재사용 워크플로(공개 저장소용). 제목, 대상 브랜치, 이슈 연결, 담당자·리뷰어, 체크리스트를 검사함 |
 | `.github/workflows/repo-rule-keeper-private.yml` | 같은 검사의 비공개 저장소용. 규칙별 상태 없이 한 줄로 표시함 |
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
-| `.github/workflows/dependabot-approve.yml` | Dependabot PR 중 minor·patch 업데이트를 조직 GitHub App `dependa-approvebot`이 승인함. GitHub Actions 업데이트는 minor·patch여도 승인하지 않고 사람이 승인함 |
+| `.github/workflows/dependabot-approve.yml` | Dependabot PR 중 minor·patch 업데이트를 조직 GitHub App `dependa-approvebot`이 승인함. GitHub Actions 업데이트도 승인하지만, 워크플로 파일 변경이라 `master` 팀 승인이 따로 있어야 머지됨 |
 | `.github/scripts/` | repo-rule-keeper 검사 코드와 테스트 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
