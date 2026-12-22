@@ -183,8 +183,8 @@ const CHECKS = {
     const fails = [];
     // Dependabot PR은 리뷰어 검사도 면제함. minor·patch는 dependabot-approve 봇이 승인하는데, 봇의 승인은 이 검사를 다시 실행하지 않음. 승인 1명은 룰셋이 요구함
     if (!hasReviewer && info.user !== DEPENDABOT) fails.push('리뷰어(Reviewer)를 지정해 주세요.');
-    // Dependabot PR은 작성자가 봇이라 정리 단계에서 담당자를 자동 지정하지 않으므로 면제함. 처리 담당은 저장소 담당 팀(engineering-playbook conventions/repos.md "보안 설정")
-    if (info.assignees.length < 1 && info.user !== DEPENDABOT) fails.push('담당자(Assignee)를 지정해 주세요.');
+    // 담당자는 Dependabot PR도 요구함. 처리하는 팀원이 자기를 지정해야 누가 처리했는지 남음(2026-12-22 PM 결정). 봇 작성 PR은 정리 단계에서 자동 지정하지 않음
+    if (info.assignees.length < 1) fails.push('담당자(Assignee)를 지정해 주세요.');
     return { msg: fails.join(' '), fails };
   },
 
