@@ -1,0 +1,5 @@
+{
+  "name": "dependabot-approve",
+  "description": "BOAZ-website Dependabot minor·patch PR 봇 승인. 승인만 하며 머지는 처리 담당 팀원이 직접 함",
+  "categories": ["Automation"]
+}

@@ -1,0 +1,56 @@
+# dependabot-approve: Dependabot의 minor·patch PR을 봇(github-actions)이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# 호출 파일 견본: workflow-templates/dependabot-approve.yml (저장소 .github/workflows/에 같은 이름으로 복사)
+# 규칙: engineering-playbook conventions/repos.md "보안 설정"
+#
+# 승인만 함. 자동 머지는 쓰지 않으며, 처리 담당 팀원이 필수 검사를 확인하고 직접 머지함(2026-12-22 PM 결정)
+# 대상: 작성자가 dependabot[bot]이고 업데이트 종류가 minor·patch이며 생태계가 github_actions가 아닌 PR
+#   묶음 PR은 묶인 업데이트 중 가장 큰 종류로 판정함(fetch-metadata update-type). major와 Actions 업데이트는 사람이 승인함
+#   fetch-metadata는 첫 커밋이 Dependabot의 서명된 커밋인지 확인함. 처리 담당이 뒤에 커밋을 올려도 다시 승인함(2026-12-22 PM 결정)
+# 새 커밋이 올라오면 룰셋이 이전 승인을 무효로 하므로 커밋마다 다시 승인함. 같은 커밋에 이미 승인했으면 건너뜀
+# 봇의 승인은 다른 워크플로를 실행하지 않음. repo-rule-keeper는 Dependabot PR의 리뷰어 검사를 면제해 다시 검사하지 않아도 통과함(v1.4.0)
+# 조직·저장소 설정 "Allow GitHub Actions to create and approve pull requests"가 켜져 있어야 승인할 수 있음
+# 봇은 코드 소유자가 될 수 없음. 바뀐 파일에 코드 소유자가 있으면(워크플로 파일, product-infra 전체 등) 봇의 승인만으로는 머지할 수 없음
+name: dependabot-approve (reusable)
+
+on:
+  workflow_call:
+
+jobs:
+  approve:
+    name: Dependabot 승인
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: 업데이트 정보 읽기
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: 승인
+        if: >-
+          steps.meta.outputs.package-ecosystem != 'github_actions' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+           steps.meta.outputs.update-type == 'version-update:semver-patch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+        run: |
+          set -euo pipefail
+          done=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and .state == \"APPROVED\" and .commit_id == \"$SHA\") | .id")
+          if [ -n "$done" ]; then echo "이 커밋은 이미 승인함"; exit 0; fi
+          gh pr review "$PR" -R "$REPO" --approve \
+            -b "Dependabot ${UPDATE_TYPE#version-update:semver-} 업데이트라 봇이 승인함. 필수 검사를 확인하고 처리 담당이 직접 머지해 주세요."
+
+      - name: 승인하지 않음
+        if: steps.meta.outputs.package-ecosystem == 'github_actions' || (steps.meta.outputs.update-type != 'version-update:semver-minor' && steps.meta.outputs.update-type != 'version-update:semver-patch')
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+        run: echo "승인 대상이 아님(생태계 ${ECOSYSTEM:-알 수 없음}, 종류 ${UPDATE_TYPE:-알 수 없음}). 사람이 리뷰하고 승인함"
