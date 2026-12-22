@@ -3,8 +3,9 @@
 #
 # Codecov 무료 요금제 댓글은 바꾼 줄(patch)만 보여 주고 전체 커버리지는 보여 주지 않아 직접 남김(2026-12-22 PM 결정)
 # 한 댓글에서 보도록 Codecov 댓글 본문을 아래쪽에 옮겨 담고, 원래 Codecov 댓글은 접음
-# 커버리지 업로드 단계 뒤에 둠. Codecov 처리를 최대 3분 기다리고, 끝나지 않으면 결과 파일로 계산한 수치를 씀(몇 %p 다를 수 있음)
-# 테스트를 돌린 같은 잡에서 결과 파일을 만든 뒤 부름. 잡 권한에 pull-requests: write가 필요함
+# 댓글은 전용 앱 coverage-reportbot으로 남김. 키(app-private-key)가 없으면 github-actions[bot]으로 남김
+# 커버리지 업로드 단계 뒤, 잡 마지막에 둠. Codecov 처리를 최대 3분 기다리고, 끝나지 않으면 결과 파일로 계산한 수치를 씀(몇 %p 다를 수 있음)
+# 잡 권한에 pull-requests: write가 필요함(앱 키가 없을 때 쓰는 기본 토큰용)
 # PR 이벤트에서만 동작함. 정보 표시라 실패해도 CI를 실패시키지 않음
 # 지원 형식: jacoco XML(.xml), lcov(그 밖의 확장자)
 name: coverage-comment
@@ -14,10 +15,25 @@ inputs:
   file:
     description: 커버리지 결과 파일 경로(jacoco XML 또는 lcov). Codecov 처리가 늦을 때만 씀
     required: true
+  app-private-key:
+    description: coverage-reportbot 앱 키. 호출 잡에서 secrets.COVERAGE_BOT_PRIVATE_KEY를 넘김. 비어 있으면 기본 토큰을 씀
+    required: false
+    default: ''
 
 runs:
   using: composite
   steps:
+    # 앱 토큰은 이 저장소용으로만 받고, 잡이 끝나면 회수됨. Dependabot·포크 PR은 키를 읽지 못해 건너뜀
+    - name: 커버리지 댓글 앱 토큰
+      id: token
+      if: github.event_name == 'pull_request' && inputs.app-private-key != ''
+      continue-on-error: true
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: Iv23liNAVCJWqDTVlsE9 # coverage-reportbot 앱의 Client ID(공개 값)
+        private-key: ${{ inputs.app-private-key }}
+        repositories: ${{ github.event.repository.name }}
+
     - name: PR 커버리지 댓글
       if: github.event_name == 'pull_request'
       continue-on-error: true
@@ -25,6 +41,8 @@ runs:
       env:
         COVERAGE_FILE: ${{ inputs.file }}
         SCRIPT_PATH: ${{ github.action_path }}/../../scripts/coverage-summary.js
+        BOT_LOGIN: ${{ steps.token.outputs.app-slug && format('{0}[bot]', steps.token.outputs.app-slug) || 'github-actions[bot]' }}
       with:
+        github-token: ${{ steps.token.outputs.token || github.token }}
         script: |
-          await require(process.env.SCRIPT_PATH).run({ github, context, core, file: process.env.COVERAGE_FILE })
+          await require(process.env.SCRIPT_PATH).run({ github, context, core, file: process.env.COVERAGE_FILE, botLogin: process.env.BOT_LOGIN })
