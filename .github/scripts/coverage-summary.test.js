@@ -36,7 +36,7 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   const body = render({ head: { coverage: 86.6 }, base: { coverage: 86.5 }, source: 'codecov', baseRef: 'dev', codecovUrl: 'u' });
   assert.ok(body.startsWith(MARKER));
   assert.ok(body.includes('| 86.50% | **86.60%** | +0.10%p |'));
-  assert.ok(body.includes('Codecov 댓글을 봄'));
+  assert.ok(body.includes('다음 커밋 때'));
   assert.ok(render({ head: { coverage: 50 }, base: null, source: 'file', baseRef: 'dev', codecovUrl: 'u' }).includes('결과 파일로 계산한 수치'));
 
   // Codecov 댓글 본문: 제목 줄과 의견 요청 줄을 빼고 붙임
@@ -58,10 +58,23 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   assert.strictEqual(ops[0][0], 'create'); assert.ok(ops[0][1].includes('**80.00%**') && ops[0][1].includes('Patch coverage is'));
   assert.deepStrictEqual(ops[1], ['min', 'N9']);
 
-  // 푸시 전에 갱신된(지난 커밋) Codecov 댓글은 합치지 않고 접지도 않음
+  // 푸시 뒤 갱신을 기다리다 새 내용이 오면 그 내용을 씀
+  ops = []; let calls = 0;
+  const stale = { id: 9, node_id: 'N9', updated_at: '2026-12-22T07:59:00Z', user: { login: 'codecov[bot]', type: 'Bot' }, body: cc.replace('55.88%', '10.00%') };
+  const fresh = { ...stale, updated_at: '2026-12-22T08:02:00Z', body: cc };
+  const g3 = fakeGithub([], ops); g3.paginate = async () => (++calls < 2 ? [stale] : [fresh]);
+  await run({ github: g3, context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 3 });
+  assert.ok(ops[0][1].includes('55.88%') && !ops[0][1].includes('10.00%'));
+
+  // 끝내 갱신되지 않으면(내용이 같아 Codecov가 고치지 않음) 기존 댓글을 옮겨 담고 접음
   ops = [];
-  await run({ github: fakeGithub([{ id: 9, node_id: 'N9', updated_at: '2026-12-22T07:59:00Z', user: { login: 'codecov[bot]', type: 'Bot' }, body: cc }], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 2 });
-  assert.strictEqual(ops.length, 1); assert.ok(!ops[0][1].includes('Patch coverage is') && ops[0][1].includes('갱신되지 않음'));
+  await run({ github: fakeGithub([stale], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 2 });
+  assert.ok(ops[0][1].includes('10.00%')); assert.deepStrictEqual(ops[1], ['min', 'N9']);
+
+  // Codecov 댓글이 아예 없으면 안내 문구만 남김
+  ops = [];
+  await run({ github: fakeGithub([], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 1 });
+  assert.strictEqual(ops.length, 1); assert.ok(ops[0][1].includes('다음 커밋 때'));
 
   // Codecov가 끝내 응답하지 않으면 결과 파일로 대신 남기고, 이전 댓글이 있으면 고침
   const f = path.join(os.tmpdir(), 'cov-test.info'); fs.writeFileSync(f, 'LF:4\nLH:3\n');
