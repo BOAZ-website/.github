@@ -95,8 +95,7 @@ function render({ head, base, source, baseRef, codecovUrl, patch }) {
 const isCodecov = (c) => c.user?.login === 'codecov[bot]';
 
 // github-script에서 부름. 같은 표시가 있는 이전 댓글을 찾아 고치고, 없으면 새로 남김
-// hider: 댓글을 접을 때 쓰는 클라이언트. 앱은 Issues 쓰기만 있어 PR 댓글을 접지 못하므로 잡의 기본 토큰(pull-requests: write)을 넘김(#37)
-async function run({ github, hider = github, context, core, file, botLogin = 'github-actions[bot]', tries = 18, delayMs = 10000, codecovTries = 6 }) {
+async function run({ github, context, core, file, botLogin = 'github-actions[bot]', tries = 18, delayMs = 10000, codecovTries = 6 }) {
   const pr = context.payload.pull_request;
   if (!pr) return core.info('PR 이벤트가 아니라 건너뜀');
   const slug = context.repo;
@@ -135,14 +134,14 @@ async function run({ github, hider = github, context, core, file, botLogin = 'gi
   } catch (e) {
     // Dependabot·포크 PR은 토큰이 읽기 전용이라 댓글을 남길 수 없음
     if (e.status !== 403) throw e;
-    core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR, 잡 권한 pull-requests: write 누락 또는 앱 Issues 쓰기 권한 누락)');
+    core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR 또는 pull-requests: write 누락)');
     return;
   }
   // 내용을 옮겨 담은 Codecov 댓글과 다른 작성자의 이전 커버리지 댓글을 접음(이미 접혀 있어도 다시 요청해도 됨)
   const toHide = [codecov, ...ours.filter((c) => c.user?.login !== botLogin)].filter((c) => c?.node_id);
   for (const c of toHide) {
     try {
-      await hider.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: c.node_id });
+      await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: c.node_id });
     } catch (e) {
       core.warning(`댓글을 접지 못함(${c.user?.login}): ${e.message}`);
     }
