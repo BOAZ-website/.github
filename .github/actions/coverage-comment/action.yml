@@ -5,8 +5,7 @@
 # 한 댓글에서 보도록 Codecov 댓글 본문을 아래쪽에 옮겨 담고, 원래 Codecov 댓글은 접음
 # 댓글은 전용 앱 coverage-reportbot으로 남김. 키(app-private-key)가 없으면 github-actions[bot]으로 남김
 # 커버리지 업로드 단계 뒤, 잡 마지막에 둠. Codecov 처리를 최대 3분 기다리고, 끝나지 않으면 결과 파일로 계산한 수치를 씀(몇 %p 다를 수 있음)
-# 잡 권한에 pull-requests: write가 필요함(앱 키가 없을 때 댓글을 남기는 기본 토큰과, Codecov 댓글을 접는 기본 토큰용)
-# 앱 권한은 Issues 쓰기만 둠(PR 승인 불가, #37). PR 댓글 접기(minimizeComment)는 Issues 쓰기로 되지 않아 기본 토큰으로 접음
+# 잡 권한에 pull-requests: write가 필요함(앱 키가 없을 때 쓰는 기본 토큰용)
 # PR 이벤트에서만 동작함. 정보 표시라 실패해도 CI를 실패시키지 않음
 # 지원 형식: jacoco XML(.xml), lcov(그 밖의 확장자)
 name: coverage-comment
@@ -42,9 +41,8 @@ runs:
       env:
         COVERAGE_FILE: ${{ inputs.file }}
         SCRIPT_PATH: ${{ github.action_path }}/../../scripts/coverage-summary.js
-        DEFAULT_TOKEN: ${{ github.token }}
         BOT_LOGIN: ${{ steps.token.outputs.app-slug && format('{0}[bot]', steps.token.outputs.app-slug) || 'github-actions[bot]' }}
       with:
         github-token: ${{ steps.token.outputs.token || github.token }}
         script: |
-          await require(process.env.SCRIPT_PATH).run({ github, hider: getOctokit(process.env.DEFAULT_TOKEN), context, core, file: process.env.COVERAGE_FILE, botLogin: process.env.BOT_LOGIN })
+          await require(process.env.SCRIPT_PATH).run({ github, context, core, file: process.env.COVERAGE_FILE, botLogin: process.env.BOT_LOGIN })

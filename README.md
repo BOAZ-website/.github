@@ -53,7 +53,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `COVERAGE_BOT_PRIVATE_KEY` | 조직 Actions 시크릿 | backend, design-system, frontend, frontend_admin(frontend는 아직 쓰지 않음) | `coverage-comment`(앱 `coverage-reportbot`) |
 
 - `APPROVE_BOT_PRIVATE_KEY`는 Actions 시크릿에 두지 않음. Actions 시크릿은 쓰기 권한자가 올린 브랜치의 워크플로에도 전달되어 브랜치에서 워크플로를 고치면 승인 앱 키를 꺼낼 수 있기 때문임. 그래서 사람이 커밋을 올리거나 Update branch를 누른 Dependabot PR에는 봇 승인이 붙지 않음(처리 방법: playbook `conventions/repos.md` "보안 설정")
-- `COVERAGE_BOT_PRIVATE_KEY`는 포크 PR에는 전달되지 않지만 같은 저장소 브랜치의 워크플로에는 전달됨. 그래서 이 앱의 권한은 Issues 쓰기만 두어 PR을 승인할 수 없게 함(#37). Codecov 댓글 접기는 잡의 기본 토큰으로 함
+- `COVERAGE_BOT_PRIVATE_KEY`는 포크 PR에는 전달되지 않지만 같은 저장소 브랜치의 워크플로에는 전달됨. 그래서 이 앱의 권한은 Pull requests 쓰기만 두고 Contents 권한은 주지 않음(#37). GitHub은 Contents 쓰기가 없는 앱의 승인을 필수 승인으로 세지 않으므로, 키가 새도 머지 조건을 채울 수 없음. Issues 쓰기만으로는 PR에 새 댓글을 달 수 없어 Pull requests 쓰기가 필요함(2026-12-23 시험)
 
 ## 저장소별 적용 현황
 
