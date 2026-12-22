@@ -1,0 +1,28 @@
+# coverage-comment: 커버리지 결과 파일에서 라인·분기 수치를 읽어 PR 댓글 하나로 남기는 공통 액션
+# 코드: .github/scripts/coverage-summary.js. 규칙: engineering-playbook conventions/repos.md "Codecov"
+#
+# Codecov 댓글에 전체 수치 표가 나오지 않아 직접 남김(2026-12-22 PM 결정). Codecov 업로드는 그대로 둠
+# 테스트를 돌린 같은 잡에서 결과 파일을 만든 뒤 부름. 잡 권한에 pull-requests: write가 필요함
+# PR 이벤트에서만 동작함. 정보 표시라 실패해도 CI를 실패시키지 않음
+# 지원 형식: jacoco XML(.xml), lcov(그 밖의 확장자)
+name: coverage-comment
+description: 커버리지 결과 파일의 라인·분기 수치를 PR 댓글로 남기고 커밋마다 갱신함
+
+inputs:
+  file:
+    description: 커버리지 결과 파일 경로(jacoco XML 또는 lcov)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: PR 커버리지 댓글
+      if: github.event_name == 'pull_request'
+      continue-on-error: true
+      uses: actions/github-script@v7
+      env:
+        COVERAGE_FILE: ${{ inputs.file }}
+        SCRIPT_PATH: ${{ github.action_path }}/../../scripts/coverage-summary.js
+      with:
+        script: |
+          await require(process.env.SCRIPT_PATH).run({ github, context, core, file: process.env.COVERAGE_FILE })
