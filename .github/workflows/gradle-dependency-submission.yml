@@ -1,0 +1,36 @@
+# gradle-dependency-submission: Gradle 의존성을 GitHub 의존성 그래프에 제출하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# 호출 파일 견본: workflow-templates/gradle-dependency-submission.yml (저장소 .github/workflows/에 같은 이름으로 복사)
+# 규칙: engineering-playbook conventions/repos.md "보안 설정"
+#
+# GitHub는 build.gradle만 읽어서는 Gradle 의존성을 그래프에 넣지 않음. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함
+# 빌드 도구로 의존성을 해석하므로 전이 의존성까지 제출됨. 전이 의존성 알림은 Dependabot이 보안 업데이트 PR을 만들지 못하므로 직접 선언한 상위 의존성을 올려 해결함
+# 알림은 기본 브랜치 기준이라 호출 파일은 기본 브랜치 push와 수동 실행에만 부름
+# 저장소 설정의 자동 의존성 제출 대신 이 워크플로를 쓰는 이유: JDK 버전을 직접 지정하고, 실패 로그를 호출 저장소에서 바로 볼 수 있음
+name: gradle-dependency-submission (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        description: 의존성 해석에 쓸 JDK 버전(build.gradle의 toolchain과 맞춤)
+        type: string
+        default: '21'
+
+jobs:
+  submit:
+    name: Gradle 의존성 제출
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # 의존성 그래프 제출(Dependency submission API)에 필요함
+    steps:
+      - name: 코드 체크아웃
+        uses: actions/checkout@v4
+
+      - name: JDK 설정
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ inputs.java-version }}
+          distribution: temurin
+
+      - name: Gradle 의존성 해석·제출
+        uses: gradle/actions/dependency-submission@v6

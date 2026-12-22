@@ -15,6 +15,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `.github/workflows/repo-rule-keeper-private.yml` | 같은 검사의 비공개 저장소용. 규칙별 상태 없이 한 줄로 표시함 |
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/dependabot-approve.yml` | Dependabot PR 중 minor·patch 업데이트를 조직 GitHub App `dependa-approvebot`이 승인함. GitHub Actions 업데이트도 승인하지만, 워크플로 파일 변경이라 `master` 팀 승인이 따로 있어야 머지됨 |
+| `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/scripts/` | repo-rule-keeper 검사 코드와 테스트 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
@@ -28,6 +29,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 1. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
    - `dependabot-approve.yml`은 앱 의존성이 있는 저장소만 복사함. 조직 Owner가 앱 설치 대상에 저장소를 추가하고, 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록해야 동작함
+   - `gradle-dependency-submission.yml`은 Gradle 저장소만 복사함. 복사한 뒤 Actions 탭에서 한 번 수동 실행하고, Insights의 Dependency graph에 Maven 패키지가 나타나는지 확인함
 2. 저장소 룰셋(브랜치 보호 규칙)의 필수 검사에 검사 결과 이름을 넣음. 이름은 PR 대상 브랜치에 따라 다름
    - 기본 브랜치: `repo-rule-keeper`
    - 그 밖의 브랜치: `repo-rule-keeper (<대상 브랜치>)`. 예: 기본 브랜치가 `dev`인 저장소의 `main`은 `repo-rule-keeper (main)`. 이 이름은 그 브랜치에 호출 파일이 들어간 뒤부터 기록됨
