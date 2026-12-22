@@ -54,5 +54,12 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   assert.deepStrictEqual((await CHECKS.people(mock().d, people('someone', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
   assert.deepStrictEqual((await CHECKS.people(mock().d, people('github-actions[bot]', []))).fails, ['담당자(Assignee)를 지정해 주세요.']);
 
+  // 제목: [Deps](의존성 업데이트 PR) 통과, 목록에 없는 접두어는 실패
+  const t = title => CHECKS.title(mock().d, { title });
+  assert.deepStrictEqual((await t('[Deps] Bump vite from 8.3.5 to 8.4.5')).fails, []);
+  assert.deepStrictEqual((await t('[Chore] 설정 정리')).fails, []);
+  assert.ok((await t('[Dep] Bump vite')).fails.length > 0);
+  assert.ok((await t('[Deps]')).fails.length > 0);
+
   console.log('repo-rule-keeper 검사 통과');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -76,7 +76,8 @@ async function prep(d, inputPr, set) {
 
   // 작업 종류 라벨: 제목 [Type]에 맞는 라벨 1개만 남김
   const LABELS = { feat: '⭐️ FEAT', fix: '🐛 FIX', hotfix: '🚑 HOTFIX', docs: '✏️ DOCS', refactor: '🛠️ REFACTOR',
-                   style: '🧁 STYLE', test: '🔎 TEST', release: '🚀 RELEASE', chore: '🧹 CHORE' };
+                   style: '🧁 STYLE', test: '🔎 TEST', release: '🚀 RELEASE', chore: '🧹 CHORE',
+                   deps: '📦 DEPENDENCIES' };
   const tm = first.title.match(/^\[([A-Za-z]+)\]/);
   const want = tm && LABELS[tm[1].toLowerCase()];
   const have = first.labels.map(l => l.name);
@@ -104,9 +105,9 @@ async function prep(d, inputPr, set) {
 const CHECKS = {
   async title(d, pr) {
     const fails = [];
-    // 제목 규칙: [Type] 내용, Type 9종(conventions/issue-pr.md "제목")
-    if (!/^\[(Feat|Fix|Hotfix|Docs|Refactor|Style|Test|Release|Chore)\]\s+\S/i.test(pr.title)) {
-      fails.push('제목을 [Feat]·[Fix]·[Hotfix]·[Docs]·[Refactor]·[Style]·[Test]·[Release]·[Chore] 중 하나로 시작해 주세요.');
+    // 제목 규칙: [Type] 내용, Type 9종 + 의존성 업데이트 PR용 [Deps](conventions/issue-pr.md "제목")
+    if (!/^\[(Feat|Fix|Hotfix|Docs|Refactor|Style|Test|Release|Chore|Deps)\]\s+\S/i.test(pr.title)) {
+      fails.push('제목을 [Feat]·[Fix]·[Hotfix]·[Docs]·[Refactor]·[Style]·[Test]·[Release]·[Chore]·[Deps] 중 하나로 시작해 주세요.');
     }
     return { msg: fails.join(' '), fails };
   },
