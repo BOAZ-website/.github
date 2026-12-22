@@ -3,8 +3,9 @@
 # 규칙: engineering-playbook conventions/repos.md "보안 설정"
 #
 # 승인만 함. 자동 머지는 쓰지 않으며, 처리 담당 팀원이 필수 검사를 확인하고 직접 머지함(2026-12-22 PM 결정)
-# 대상: 작성자가 dependabot[bot]이고 업데이트 종류가 minor·patch이며 생태계가 github_actions가 아닌 PR
-#   묶음 PR은 묶인 업데이트 중 가장 큰 종류로 판정함(fetch-metadata update-type). major와 Actions 업데이트는 사람이 승인함
+# 대상: 작성자가 dependabot[bot]이고 업데이트 종류가 minor·patch인 PR. GitHub Actions 업데이트도 포함함(v1.8.0, 2026-12-22 PM 결정)
+#   묶음 PR은 묶인 업데이트 중 가장 큰 종류로 판정함(fetch-metadata update-type). major는 사람이 승인함
+#   Actions 업데이트는 워크플로 파일을 바꾸므로 CODEOWNERS의 master 승인이 따로 있어야 머지됨. 봇 승인은 승인 1명 조건만 채움
 #   fetch-metadata는 첫 커밋이 Dependabot의 서명된 커밋인지 확인함. 처리 담당이 뒤에 커밋을 올려도 다시 승인함(2026-12-22 PM 결정)
 # 새 커밋이 올라오면 룰셋이 이전 승인을 무효로 하므로 커밋마다 다시 승인함. 같은 커밋에 이미 승인했으면 건너뜀
 # 승인 계정: 조직 GitHub App dependa-approvebot(리뷰어 칸에 dependa-approvebot[bot]과 앱 아이콘이 보임). 앱 개인 키는 호출 저장소의 Dependabot 시크릿
@@ -54,9 +55,8 @@ jobs:
       - name: 승인 봇 토큰 받기
         id: token
         if: >-
-          steps.meta.outputs.package-ecosystem != 'github_actions' &&
-          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-           steps.meta.outputs.update-type == 'version-update:semver-patch')
+          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: Iv23ctrg62ci8vdLMRC7 # dependa-approvebot 앱의 Client ID(공개 값)
@@ -65,9 +65,8 @@ jobs:
 
       - name: 승인
         if: >-
-          steps.meta.outputs.package-ecosystem != 'github_actions' &&
-          (steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-           steps.meta.outputs.update-type == 'version-update:semver-patch')
+          steps.meta.outputs.update-type == 'version-update:semver-minor' ||
+          steps.meta.outputs.update-type == 'version-update:semver-patch'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           REPO: ${{ github.repository }}
@@ -83,7 +82,7 @@ jobs:
             -b "Dependabot ${UPDATE_TYPE#version-update:semver-} 업데이트라 봇이 승인함. 필수 검사를 확인하고 처리 담당이 직접 머지해 주세요."
 
       - name: 승인하지 않음
-        if: steps.meta.outputs.package-ecosystem == 'github_actions' || (steps.meta.outputs.update-type != 'version-update:semver-minor' && steps.meta.outputs.update-type != 'version-update:semver-patch')
+        if: steps.meta.outputs.update-type != 'version-update:semver-minor' && steps.meta.outputs.update-type != 'version-update:semver-patch'
         env:
           ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
