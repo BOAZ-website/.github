@@ -16,7 +16,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/dependabot-approve.yml` | Dependabot PR 중 minor·patch 업데이트를 조직 GitHub App `dependa-approvebot`이 승인함. GitHub Actions 업데이트도 승인하지만, 워크플로 파일 변경이라 `master` 팀 승인이 따로 있어야 머지됨 |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
-| `.github/actions/coverage-comment/` | 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 PR 댓글 하나로 남기고 커밋마다 갱신하는 공통 액션. 전체 수치는 Codecov API에서, 바꾼 줄의 커버리지는 Codecov 댓글에서 옮겨 오고 원래 Codecov 댓글은 접음. 테스트를 돌린 잡의 커버리지 업로드 뒤에 부름 |
+| `.github/actions/coverage-comment/` | 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 PR 댓글 하나로 남기고 커밋마다 갱신하는 공통 액션. 전체 수치는 Codecov API에서, 바꾼 줄의 커버리지는 Codecov 댓글에서 옮겨 오고 원래 Codecov 댓글은 접음. 댓글 작성자는 전용 앱 `coverage-reportbot`(키: 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`). 테스트를 돌린 잡의 커버리지 업로드 뒤에 부름 |
 | `.github/scripts/` | repo-rule-keeper 검사 코드, 커버리지 댓글 코드와 각 테스트. 테스트는 `script-tests.yml`이 PR마다 돌림 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
@@ -30,7 +30,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 1. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
    - `dependabot-approve.yml`은 앱 의존성이 있는 저장소만 복사함. 조직 Owner가 앱 설치 대상에 저장소를 추가하고, 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록해야 동작함
-   - 커버리지 댓글은 호출 파일이 아니라 테스트 잡의 단계로 넣음: 커버리지 결과 파일을 만든 뒤 `uses: BOAZ-website/.github/.github/actions/coverage-comment@v1`(`with: file: <결과 파일>`)를 두고, 잡 권한에 `pull-requests: write`를 더함
+   - 커버리지 댓글은 호출 파일이 아니라 테스트 잡의 단계로 넣음: 커버리지 결과 파일을 만든 뒤 `uses: BOAZ-website/.github/.github/actions/coverage-comment@v1`(`with:`에 `file: <결과 파일>`, `app-private-key: ${{ secrets.COVERAGE_BOT_PRIVATE_KEY }}`)를 잡 마지막에 두고, 잡 권한에 `pull-requests: write`를 더함. 새 저장소는 앱 설치 대상과 시크릿 접근 범위에도 추가함
    - `gradle-dependency-submission.yml`은 Gradle 저장소만 복사함. 복사한 뒤 Actions 탭에서 한 번 수동 실행하고, Insights의 Dependency graph에 Maven 패키지가 나타나는지 확인함
 2. 저장소 룰셋(브랜치 보호 규칙)의 필수 검사에 검사 결과 이름을 넣음. 이름은 PR 대상 브랜치에 따라 다름
    - 기본 브랜치: `repo-rule-keeper`

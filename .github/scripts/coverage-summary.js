@@ -95,7 +95,7 @@ function render({ head, base, source, baseRef, codecovUrl, patch }) {
 const isCodecov = (c) => c.user?.login === 'codecov[bot]';
 
 // github-script에서 부름. 같은 표시가 있는 이전 댓글을 찾아 고치고, 없으면 새로 남김
-async function run({ github, context, core, file, tries = 18, delayMs = 10000, codecovTries = 6 }) {
+async function run({ github, context, core, file, botLogin = 'github-actions[bot]', tries = 18, delayMs = 10000, codecovTries = 6 }) {
   const pr = context.payload.pull_request;
   if (!pr) return core.info('PR 이벤트가 아니라 건너뜀');
   const slug = context.repo;
@@ -125,7 +125,9 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     codecovUrl: `https://app.codecov.io/gh/${slug.owner}/${slug.repo}/pull/${pr.number}`,
     patch: codecov?.body,
   });
-  const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.startsWith(MARKER));
+  // 이 봇이 남긴 커버리지 댓글을 고침. 다른 작성자(앱 도입 전 github-actions[bot] 등)가 남긴 것은 아래에서 접음
+  const ours = comments.filter((c) => c.user?.type === 'Bot' && c.body?.startsWith(MARKER));
+  const mine = ours.find((c) => c.user?.login === botLogin);
   try {
     if (mine) await github.rest.issues.updateComment({ ...slug, comment_id: mine.id, body });
     else await github.rest.issues.createComment({ ...slug, issue_number: pr.number, body });
@@ -135,12 +137,13 @@ async function run({ github, context, core, file, tries = 18, delayMs = 10000, c
     core.warning('PR에 댓글을 쓸 권한이 없어 커버리지 댓글을 건너뜀(Dependabot·포크 PR 또는 pull-requests: write 누락)');
     return;
   }
-  // 내용을 옮겨 담았으니 원래 Codecov 댓글은 접음(이미 접혀 있어도 다시 요청해도 됨)
-  if (codecov?.node_id) {
+  // 내용을 옮겨 담은 Codecov 댓글과 다른 작성자의 이전 커버리지 댓글을 접음(이미 접혀 있어도 다시 요청해도 됨)
+  const toHide = [codecov, ...ours.filter((c) => c.user?.login !== botLogin)].filter((c) => c?.node_id);
+  for (const c of toHide) {
     try {
-      await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: codecov.node_id });
+      await github.graphql('mutation($id: ID!) { minimizeComment(input: { subjectId: $id, classifier: OUTDATED }) { clientMutationId } }', { id: c.node_id });
     } catch (e) {
-      core.warning(`Codecov 댓글을 접지 못함: ${e.message}`);
+      core.warning(`댓글을 접지 못함(${c.user?.login}): ${e.message}`);
     }
   }
 }

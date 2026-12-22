@@ -71,6 +71,20 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   await run({ github: fakeGithub([stale], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 2 });
   assert.ok(ops[0][1].includes('10.00%')); assert.deepStrictEqual(ops[1], ['min', 'N9']);
 
+  // 앱으로 남길 때: 앱 댓글은 고치고, github-actions[bot]이 남긴 이전 커버리지 댓글은 접음
+  ops = [];
+  await run({ github: fakeGithub([
+    { id: 5, node_id: 'N5', user: { login: 'github-actions[bot]', type: 'Bot' }, body: MARKER + '\nold' },
+    { id: 6, node_id: 'N6', user: { login: 'coverage-reportbot[bot]', type: 'Bot' }, body: MARKER + '\nold' },
+  ], ops), context: ctx, core: quiet, file: '/없음', botLogin: 'coverage-reportbot[bot]', tries: 1, delayMs: 1, codecovTries: 1 });
+  assert.strictEqual(ops[0][0], 'update'); assert.strictEqual(ops[0][1], 6);
+  assert.deepStrictEqual(ops.slice(1), [['min', 'N5']]);
+
+  // 앱 댓글이 아직 없으면 새로 남기고 이전 github-actions[bot] 댓글은 접음
+  ops = [];
+  await run({ github: fakeGithub([{ id: 5, node_id: 'N5', user: { login: 'github-actions[bot]', type: 'Bot' }, body: MARKER + '\nold' }], ops), context: ctx, core: quiet, file: '/없음', botLogin: 'coverage-reportbot[bot]', tries: 1, delayMs: 1, codecovTries: 1 });
+  assert.strictEqual(ops[0][0], 'create'); assert.deepStrictEqual(ops[1], ['min', 'N5']);
+
   // Codecov 댓글이 아예 없으면 안내 문구만 남김
   ops = [];
   await run({ github: fakeGithub([], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 1 });
@@ -80,7 +94,7 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   const f = path.join(os.tmpdir(), 'cov-test.info'); fs.writeFileSync(f, 'LF:4\nLH:3\n');
   global.fetch = fake({ state: 'pending' });
   ops = []; const warnings = [];
-  await run({ github: fakeGithub([{ id: 7, user: { type: 'Bot' }, body: MARKER + '\nold' }], ops), context: ctx, core: { info() {}, warning: (m) => warnings.push(m) }, file: f, tries: 2, delayMs: 1, codecovTries: 1 });
+  await run({ github: fakeGithub([{ id: 7, user: { login: 'github-actions[bot]', type: 'Bot' }, body: MARKER + '\nold' }], ops), context: ctx, core: { info() {}, warning: (m) => warnings.push(m) }, file: f, tries: 2, delayMs: 1, codecovTries: 1 });
   global.fetch = realFetch;
   assert.strictEqual(ops[0][0], 'update'); assert.strictEqual(ops[0][1], 7); assert.ok(ops[0][2].includes('**75.00%**'));
   assert.strictEqual(warnings.length, 1);
