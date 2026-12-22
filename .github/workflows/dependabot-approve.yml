@@ -6,10 +6,12 @@
 # 대상: 작성자가 dependabot[bot]이고 업데이트 종류가 minor·patch인 PR. GitHub Actions 업데이트도 포함함(v1.8.0, 2026-12-22 PM 결정)
 #   묶음 PR은 묶인 업데이트 중 가장 큰 종류로 판정함(fetch-metadata update-type). major는 사람이 승인함
 #   Actions 업데이트는 워크플로 파일을 바꾸므로 CODEOWNERS의 master 승인이 따로 있어야 머지됨. 봇 승인은 승인 1명 조건만 채움
-#   fetch-metadata는 첫 커밋이 Dependabot의 서명된 커밋인지 확인함. 처리 담당이 뒤에 커밋을 올려도 다시 승인함(2026-12-22 PM 결정)
+#   fetch-metadata는 첫 커밋이 Dependabot의 서명된 커밋인지 확인함. 사람 커밋이 섞인 PR은 봇이 승인하지 않고 사람이 리뷰함(2026-12-23 PM 결정)
 # 새 커밋이 올라오면 룰셋이 이전 승인을 무효로 하므로 커밋마다 다시 승인함. 같은 커밋에 이미 승인했으면 건너뜀
 # 승인 계정: 조직 GitHub App dependa-approvebot(리뷰어 칸에 dependa-approvebot[bot]과 앱 아이콘이 보임). 앱 개인 키는 호출 저장소의 Dependabot 시크릿
 #   APPROVE_BOT_PRIVATE_KEY에 있고 호출 파일이 secrets: inherit로 넘김. Dependabot이 실행한 워크플로는 Dependabot 시크릿만 읽음
+#   사람이 커밋·Update branch로 실행한 워크플로에는 키가 전달되지 않아 승인 단계가 실패함. 키를 Actions 시크릿에 두면 쓰기 권한자가 브랜치의 워크플로로
+#   꺼낼 수 있으므로 두지 않음(2026-12-23 PM 결정)
 #   앱 토큰은 actions/create-github-app-token으로 이 저장소용으로만 받고, 잡이 끝나면 회수됨
 # repo-rule-keeper는 Dependabot PR의 리뷰어 검사를 면제함(v1.4.0)
 # 봇은 코드 소유자가 될 수 없음. 바뀐 파일에 코드 소유자가 있으면(워크플로 파일, product-infra 전체 등) 봇의 승인만으로는 머지할 수 없음
