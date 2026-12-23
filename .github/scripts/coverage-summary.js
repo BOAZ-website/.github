@@ -95,7 +95,7 @@ function render({ head, base, source, baseRef, codecovUrl, patch }) {
 const isCodecov = (c) => c.user?.login === 'codecov[bot]';
 
 // github-script에서 부름. 같은 표시가 있는 이전 댓글을 찾아 고치고, 없으면 새로 남김
-async function run({ github, context, core, file, botLogin = 'github-actions[bot]', tries = 18, delayMs = 10000, codecovTries = 6 }) {
+async function run({ github, context, core, file, botLogin = 'github-actions[bot]', tries = 18, delayMs = 10000, codecovTries = 6, codecovFirstTries = 13 }) {
   const pr = context.payload.pull_request;
   if (!pr) return core.info('PR 이벤트가 아니라 건너뜀');
   const slug = context.repo;
@@ -109,12 +109,13 @@ async function run({ github, context, core, file, botLogin = 'github-actions[bot
 
   // 이번 푸시(이벤트 시점의 PR 갱신 시각) 뒤에 Codecov 댓글이 갱신되기를 기다림
   // Codecov는 내용이 같으면 댓글을 고치지 않으므로, 끝내 갱신되지 않으면 내용이 같다고 보고 기존 댓글을 씀
+  // 댓글이 아직 하나도 없으면 옮겨 담을 내용이 없어 두 댓글이 따로 보이므로 더 오래(약 2분) 기다림. 있으면 약 1분
   // ponytail: Codecov 댓글에 커밋 SHA가 없어 시각으로 판단함. Codecov 댓글이 1분 넘게 늦게 갱신되면 지난 내용이 붙을 수 있음
   const pushedAt = Date.parse(pr.updated_at);
   const isFresh = (c) => isCodecov(c) && Date.parse(c.updated_at) >= pushedAt;
   const listComments = () => github.paginate(github.rest.issues.listComments, { ...slug, issue_number: pr.number, per_page: 100 });
   let comments = await listComments();
-  for (let i = 1; i < codecovTries && !comments.some(isFresh); i++) {
+  for (let i = 1; !comments.some(isFresh) && i < (comments.some(isCodecov) ? codecovTries : codecovFirstTries); i++) {
     await sleep(delayMs);
     comments = await listComments();
   }
