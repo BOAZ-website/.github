@@ -54,6 +54,39 @@ jobs:
           done
           gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=$want" >/dev/null
 
+      # major PR에는 처리 담당이 따를 분류·확인 항목을 안내 댓글로 한 번 남김(engineering-playbook#278, 2026-12-23 PM 결정)
+      # 머지를 막지 않음. 분류는 사람이 판단함. 숨은 표지로 rebase·recreate 때 다시 달지 않음
+      - name: major 안내 댓글
+        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          DEPS: ${{ steps.meta.outputs.dependency-names }}
+          FROM: ${{ steps.meta.outputs.previous-version }}
+          TO: ${{ steps.meta.outputs.new-version }}
+        run: |
+          set -euo pipefail
+          marker='<!-- major-guide -->'
+          if gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '.[].body' | grep -qF "$marker"; then
+            echo "안내 댓글이 이미 있음"; exit 0
+          fi
+          # 묶음 PR은 패키지마다 버전이 달라 이름만 적음
+          if [ -n "$FROM" ] && [ -n "$TO" ]; then what="\`$DEPS\` $FROM → $TO"; else what="\`$DEPS\`"; fi
+          body=$(cat <<EOF
+          $marker
+          🔴 **major 업데이트입니다** ($what)
+
+          머지 전에 아래를 확인해 주세요. 기준은 engineering-playbook \`conventions/repos.md\` "major 업데이트 처리"입니다.
+
+          1. 분류를 정해 이 PR에 댓글로 적어 주세요: A 개발 도구 / B 빌드 산출물 / C 실행 동작 / D 배포·인프라 경로 / E 실행 환경과 묶임
+          2. B·C·D면 릴리스 PR이 열려 있는 동안, 배포 금지 기간, 모집 시즌에는 머지하지 않습니다.
+          3. 분류별 확인 결과(산출물 비교, 화면 비교 등)를 댓글에 요약해 남겨 주세요.
+          4. E(실행 환경과 묶인 패키지)라면 PR을 닫고 \`dependabot.yml\`의 \`ignore\`에 추가합니다.
+          EOF
+          )
+          gh pr comment "$PR" -R "$REPO" --body "$body"
+
       - name: 승인 봇 토큰 받기
         id: token
         if: >-

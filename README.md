@@ -16,7 +16,7 @@ BOAZ-website 조직의 모든 저장소가 함께 쓰는 GitHub 설정 저장소
 | `.github/workflows/repo-rule-keeper-private.yml` | 같은 검사의 비공개 저장소용. 규칙별 상태 없이 한 줄로 표시함 |
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |
-| `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
+| `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. major PR에는 분류·확인 항목 안내 댓글을 한 번 남김(머지는 막지 않음). 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/workflows/script-tests.yml` | `.github/scripts/`를 바꾼 PR마다 스크립트 테스트를 돌림 |
 | `.github/actions/coverage-comment/` | PR 커버리지 댓글 공통 액션. 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 댓글 하나로 남기고 커밋마다 갱신함. 쓰는 방법은 아래 적용 방법 |
