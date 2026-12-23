@@ -85,6 +85,18 @@ const { fromJacoco, fromLcov, fromFile, codecovTotals, codecovPatchSection, fmtD
   await run({ github: fakeGithub([{ id: 5, node_id: 'N5', user: { login: 'github-actions[bot]', type: 'Bot' }, body: MARKER + '\nold' }], ops), context: ctx, core: quiet, file: '/없음', botLogin: 'coverage-reportbot[bot]', tries: 1, delayMs: 1, codecovTries: 1 });
   assert.strictEqual(ops[0][0], 'create'); assert.deepStrictEqual(ops[1], ['min', 'N5']);
 
+  // 첫 Codecov 댓글은 codecovTries를 넘겨도 codecovFirstTries까지 기다려 합치고 접음
+  ops = []; calls = 0;
+  const g4 = fakeGithub([], ops); g4.paginate = async () => (++calls < 4 ? [] : [fresh]);
+  await run({ github: g4, context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 2, codecovFirstTries: 4 });
+  assert.ok(ops[0][1].includes('55.88%')); assert.deepStrictEqual(ops[1], ['min', 'N9']);
+
+  // 이미 Codecov 댓글이 있으면 codecovTries까지만 기다림
+  ops = []; calls = 0;
+  const g5 = fakeGithub([], ops); g5.paginate = async () => { calls++; return [stale]; };
+  await run({ github: g5, context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 2, codecovFirstTries: 4 });
+  assert.strictEqual(calls, 2);
+
   // Codecov 댓글이 아예 없으면 안내 문구만 남김
   ops = [];
   await run({ github: fakeGithub([], ops), context: ctx, core: quiet, file: '/없음', tries: 1, delayMs: 1, codecovTries: 1 });
