@@ -1,3 +1,5 @@
+# .github
+
 
 BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
