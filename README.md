@@ -1,3 +1,4 @@
+# .github
 
 BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
@@ -29,7 +30,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 1. 준비(쓰는 기능만)
    - Dependabot 봇 승인: 조직 Owner가 `dependa-approvebot` 앱 설치 대상에 저장소를 추가함. 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록함. 라벨 `🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`를 만듦(없으면 GitHub가 기본 색으로 만들므로 팀 색을 쓰려면 backend 라벨을 복사함). 저장소에 `.github/dependabot.yml`이 있어야 PR이 올라옴
-   - 커버리지 댓글: 조직 Owner가 `coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
+   - 커버리지 댓글: 조직 Owner가 `choonsik-coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
 2. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
    - `dependabot-approve.yml`은 봇 승인을 쓰는 저장소만 복사함
@@ -47,19 +48,19 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | 이름 | 종류 | 공개 범위 | 쓰는 곳 |
 |---|---|---|---|
 | `APPROVE_BOT_PRIVATE_KEY` | 저장소 Dependabot 시크릿 | 봇 승인을 쓰는 각 저장소 | `dependabot-approve`(앱 `dependa-approvebot`) |
-| `COVERAGE_BOT_PRIVATE_KEY` | 조직 Actions 시크릿 | backend, design-system, frontend, frontend_admin(frontend는 아직 쓰지 않음) | `coverage-comment`(앱 `coverage-reportbot`) |
+| `COVERAGE_BOT_PRIVATE_KEY` | 조직 Actions 시크릿 | backend, design-system, frontend, frontend_admin | `coverage-comment`(앱 `choonsik-coverage-reportbot`) |
 
 - `APPROVE_BOT_PRIVATE_KEY`는 Actions 시크릿에 두지 않음. Actions 시크릿은 쓰기 권한자가 올린 브랜치의 워크플로에도 전달되어 브랜치에서 워크플로를 고치면 승인 앱 키를 꺼낼 수 있기 때문임. 그래서 사람이 커밋을 올리거나 Update branch를 누른 Dependabot PR에는 봇 승인이 붙지 않음(처리 방법: playbook `conventions/repos.md` "보안 설정")
 - `COVERAGE_BOT_PRIVATE_KEY`는 포크 PR에는 전달되지 않지만 같은 저장소 브랜치의 워크플로에는 전달됨. 그래서 이 앱의 권한은 Pull requests 쓰기만 두고 Contents 권한은 주지 않음(#37). GitHub은 Contents 쓰기가 없는 앱의 승인을 필수 승인으로 세지 않으므로, 키가 새도 머지 조건을 채울 수 없음. Issues 쓰기만으로는 PR에 새 댓글을 달 수 없어 Pull requests 쓰기가 필요함(2026-12-23 시험)
 
 ## 저장소별 적용 현황
 
-2026-12-23 기준. 저장소를 적용·해제하면 이 표를 같은 PR에서 고침
+2026-12-25 기준. 저장소를 적용·해제하면 이 표를 같은 PR에서 고침
 
 | 저장소 | repo-rule-keeper | dependabot-approve | coverage-comment | gradle-dependency-submission |
 |---|---|---|---|---|
 | backend | 공개용 | 적용 | 적용 | 적용 |
-| frontend | 공개용 | 적용 | - | - |
+| frontend | 공개용 | 적용 | 적용 | - |
 | frontend_admin | 공개용 | 적용 | 적용 | - |
 | design-system | 공개용 | 적용 | 적용 | - |
 | product-infra | 공개용 | 적용(lock 파일만 바뀐 PR) | - | - |
