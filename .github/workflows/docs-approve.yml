@@ -1,4 +1,4 @@
-# docs-approve: 짧은 문서 PR(.md만 추가·수정, 20줄 이하)과 장애 hotfix PR을 조직 GitHub App doguri-docs-approvebot이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# docs-approve: 짧은 문서 PR(.md만 추가·수정, 20줄 이하)과 장애 hotfix PR을 조직 GitHub App doguri-approvebot이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
 # 호출 파일 견본: workflow-templates/docs-approve.yml (저장소 .github/workflows/에 같은 이름으로 복사)
 # 규칙: engineering-playbook conventions/code-review.md "봇 승인 대상 PR"
 #
@@ -34,7 +34,7 @@ jobs:
         if: steps.judge.outputs.sha != ''
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          client-id: Iv23li94cUx5z04FGfTD # doguri-docs-approvebot 앱의 Client ID(공개 값)
+          client-id: Iv23li94cUx5z04FGfTD # doguri-approvebot 앱의 Client ID(공개 값)
           repositories: ${{ github.event.repository.name }}
           permission-pull-requests: write
           permission-contents: write # 이 권한이 없는 앱의 승인은 필수 승인으로 세지 않음

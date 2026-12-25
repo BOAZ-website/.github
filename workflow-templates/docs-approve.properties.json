@@ -1,5 +1,5 @@
 {
   "name": "docs-approve",
-  "description": "BOAZ-website의 .md만 바꾼 20줄 이하 PR을 docs-approvebot 앱이 승인함. 승인만 하며 머지는 작성자가 직접 함. 앱 설치와 workload federation 정책 필요(시크릿 없음)",
+  "description": "BOAZ-website의 .md만 바꾼 20줄 이하 PR을 doguri-approvebot 앱이 승인함. 승인만 하며 머지는 작성자가 직접 함. 앱 설치와 workload federation 정책 필요(시크릿 없음)",
   "categories": ["Automation"]
 }
