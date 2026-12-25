@@ -16,6 +16,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |
 | `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. major PR에는 분류·확인 항목 안내 댓글을 한 번 남김(머지는 막지 않음). 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
 | `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR을 조직 GitHub App `docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
+| `.github/workflows/docs-approve-run.yml` | 이 저장소 자신의 문서 PR 봇 승인 호출 파일. 앱 정책이 `v1`의 원본만 신뢰하므로 로컬 경로가 아닌 `@v1`로 부름 |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/workflows/script-tests.yml` | `.github/scripts/`를 바꾼 PR마다 스크립트 테스트를 돌림 |
 | `.github/actions/coverage-comment/` | PR 커버리지 댓글 공통 액션. 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 댓글 하나로 남기고 커밋마다 갱신함. 쓰는 방법은 아래 적용 방법 |
@@ -31,7 +32,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 1. 준비(쓰는 기능만)
    - Dependabot 봇 승인: 조직 Owner가 `dependa-approvebot` 앱 설치 대상에 저장소를 추가함. 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록함. 라벨 `🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`를 만듦(없으면 GitHub가 기본 색으로 만들므로 팀 색을 쓰려면 backend 라벨을 복사함). 저장소에 `.github/dependabot.yml`이 있어야 PR이 올라옴
-   - 문서 PR 봇 승인: 조직 Owner가 `docs-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음
+   - 문서 PR 봇 승인: 조직 Owner가 `docs-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음. 공개 저장소는 GitHub이 `pull_request_target`을 기본으로 막으므로, 저장소 관리자가 Settings > Actions > Policies에 `docs-approve.yml`만 이 이벤트로 실행되도록 정책을 추가함
    - 커버리지 댓글: 조직 Owner가 `choonsik-coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
 2. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
@@ -81,16 +82,17 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 2026-12-25 기준. 저장소를 적용·해제하면 이 표를 같은 PR에서 고침
 
-| 저장소 | repo-rule-keeper | dependabot-approve | coverage-comment | gradle-dependency-submission |
-|---|---|---|---|---|
-| backend | 공개용 | 적용 | 적용 | 적용 |
-| frontend | 공개용 | 적용 | 적용 | - |
-| frontend_admin | 공개용 | 적용 | 적용 | - |
-| design-system | 공개용 | 적용 | 적용 | - |
-| product-infra | 공개용 | 적용(lock 파일만 바뀐 PR) | - | - |
-| backend-docs | 비공개용 | - | - | - |
-| engineering-playbook | 공개용 | - | - | - |
-| frontend_recruiting_admin | 공개용 | - | - | - |
+| 저장소 | repo-rule-keeper | dependabot-approve | coverage-comment | gradle-dependency-submission | docs-approve |
+|---|---|---|---|---|---|
+| backend | 공개용 | 적용 | 적용 | 적용 | 적용 |
+| frontend | 공개용 | 적용 | 적용 | - | 적용 |
+| frontend_admin | 공개용 | 적용 | 적용 | - | 적용 |
+| design-system | 공개용 | 적용 | 적용 | - | 적용 |
+| product-infra | 공개용 | 적용(lock 파일만 바뀐 PR) | - | - | - |
+| backend-docs | 비공개용 | - | - | - | - |
+| engineering-playbook | 공개용 | - | - | - | 적용 |
+| frontend_recruiting_admin | 공개용 | - | - | - | - |
+| .github | 로컬 호출 | - | - | - | 적용(`docs-approve-run.yml`) |
 
 ## 이 저장소 밖에 있는 설정
 
