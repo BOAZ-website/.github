@@ -69,8 +69,8 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 장애 hotfix PR
 
-- backend, frontend, frontend_admin, design-system에서 `hotfix/*` → `main`으로 올린 `[Hotfix]` PR이 열린 `[Hotfix]` 이슈 1개를 `Closes #번호`로 연결하면 승인함. 줄 수와 확장자는 보지 않음
-- 사람이 승인: 본문에 "장애 아님"이 있는 PR, `.github/`나 `CODEOWNERS`를 고친 PR, 파일 300개 이상, draft·포크·봇 PR
+- backend, frontend, frontend_admin, design-system, product-infra에서 `hotfix/*` → `main`으로 올린 `[Hotfix]` PR이 열린 `[Hotfix]` 이슈 1개를 `Closes #번호`로 연결하면 승인함. 줄 수와 확장자는 보지 않음
+- 사람이 승인: 본문에 "장애 아님"이 있는 PR, `.github/`나 `CODEOWNERS`를 고친 PR, product-infra에서 `.tf`·`.tfvars`·`.md`가 아닌 파일을 고친 PR, 파일 300개 이상, draft·포크·봇 PR
 - 코드 내용은 확인하지 않으므로 사후 리뷰가 필요함. 규칙은 engineering-playbook `conventions/code-review.md` "장애 hotfix PR"
 - 제목·본문을 고친 뒤에는 봇이 다시 실행되지 않으므로 PR을 닫았다가 다시 엶
 

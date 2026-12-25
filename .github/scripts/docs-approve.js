@@ -12,8 +12,10 @@ const MAX_LINES = 20;
 const HUMAN_NAMES = ['agents.md', 'claude.md', 'skill.md', 'agents.override.md', 'claude.local.md', 'gemini.md'];
 const HUMAN_DIRS = ['.claude', '.kiro', '.github']; // 모든 깊이
 const HUMAN_TOP_DIR = 'conventions'; // 저장소 최상위만
-// 장애 hotfix를 봇이 승인하는 저장소. product-infra는 사람이 승인함
-const HOTFIX_REPOS = ['backend', 'frontend', 'frontend_admin', 'design-system'];
+// 장애 hotfix를 봇이 승인하는 저장소
+const HOTFIX_REPOS = ['backend', 'frontend', 'frontend_admin', 'design-system', 'product-infra'];
+// product-infra는 Terraform 코드와 문서만 봇이 승인함. scripts/, tests/, 검사 설정은 plan 게이트를 약하게 만들 수 있어 사람이 승인함
+const INFRA_FILE = /\.(tf|tfvars|md)$/;
 const COMPARE_LIMIT = 300; // compare API가 돌려주는 파일 수의 상한. 이만큼 오면 잘렸을 수 있음
 
 const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main' && pr.base.repo.default_branch !== 'main';
@@ -48,6 +50,7 @@ function judgeHotfix(pr, files, issue) {
   for (const f of files) {
     for (const path of [f.filename, f.previous_filename].filter(Boolean)) {
       const parts = pathParts(path);
+      if (pr.base.repo.name === 'product-infra' && !INFRA_FILE.test(path)) return `Terraform 코드·문서가 아닌 파일: ${JSON.stringify(path)}`;
       if (parts.includes('.github') || parts.at(-1) === 'codeowners') return `사람이 승인하는 경로: ${JSON.stringify(path)}`;
     }
   }

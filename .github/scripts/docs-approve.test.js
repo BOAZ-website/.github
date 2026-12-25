@@ -164,7 +164,7 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
   const hotNo = (...a) => assert.strictEqual(typeof hot(...a), 'string', JSON.stringify(a));
   assert.strictEqual(hot(), null);
   for (const name of ['backend', 'frontend', 'frontend_admin', 'design-system']) assert.strictEqual(hot(hotfixPr((p) => { p.base.repo.name = name; })), null);
-  for (const name of ['product-infra', 'engineering-playbook', '.github']) hotNo(hotfixPr((p) => { p.base.repo.name = name; }));
+  for (const name of ['engineering-playbook', '.github', 'frontend_recruiting_admin']) hotNo(hotfixPr((p) => { p.base.repo.name = name; }));
   for (const title of ['[Fix] 로그인', '로그인 [Hotfix] x', '[Hotfix]']) hotNo(hotfixPr((p) => { p.title = title; }));
   for (const body of ['장애 아님. Closes #9', '**장애아님**']) hotNo(hotfixPr((p) => { p.body = body; }));
   hotNo(hotfixPr((p) => { p.draft = true; }));
@@ -181,6 +181,11 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
     hotNo(hotfixPr(), [...code, file(path)]);
     hotNo(hotfixPr(), [file('x', 0, 0, { status: 'renamed', previous_filename: path })]);
   }
+  // product-infra: Terraform 코드와 문서만. 게이트 코드·설정과 섞이거나 거기서 이동한 파일은 거부
+  const infra = hotfixPr((p) => { p.base.repo.name = 'product-infra'; });
+  assert.strictEqual(hot(infra, [file('envs/prod/main.tf', 40), file('envs/prod/a.tfvars'), file('docs/a.md')]), null);
+  for (const path of ['scripts/plan_gate.py', 'tests/a.py', 'pyproject.toml', '.tflint.hcl', 'envs/prod/.terraform.lock.hcl', '.github/a.md', 'a.TF']) hotNo(infra, [file('a.tf'), file(path)]);
+  hotNo(infra, [file('a.tf', 0, 0, { status: 'renamed', previous_filename: 'scripts/a.py' })]);
   // 본문의 Closes: 정확히 1개만. HTML 주석과 다른 저장소 이슈는 세지 않음
   assert.strictEqual(closesNumber('Closes #9'), 9);
   assert.strictEqual(closesNumber('Closes #9\nfixes #9 <!-- Closes #1 -->'), 9);
