@@ -15,7 +15,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |
 | `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. major PR에는 분류·확인 항목 안내 댓글을 한 번 남김(머지는 막지 않음). 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
-| `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR을 조직 GitHub App `docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
+| `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR을 조직 GitHub App `doguri-docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
 | `.github/workflows/docs-approve-run.yml` | 이 저장소 자신의 문서 PR 봇 승인 호출 파일. 앱 정책이 `v1`의 원본만 신뢰하므로 로컬 경로가 아닌 `@v1`로 부름 |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/workflows/script-tests.yml` | `.github/scripts/`를 바꾼 PR마다 스크립트 테스트를 돌림 |
@@ -32,7 +32,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 1. 준비(쓰는 기능만)
    - Dependabot 봇 승인: 조직 Owner가 `dependa-approvebot` 앱 설치 대상에 저장소를 추가함. 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록함. 라벨 `🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`를 만듦(없으면 GitHub가 기본 색으로 만들므로 팀 색을 쓰려면 backend 라벨을 복사함). 저장소에 `.github/dependabot.yml`이 있어야 PR이 올라옴
-   - 문서 PR 봇 승인: 조직 Owner가 `docs-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음. 공개 저장소는 GitHub이 `pull_request_target`을 기본으로 막으므로, 저장소 관리자가 Settings > Actions > Policies에 `docs-approve.yml`만 이 이벤트로 실행되도록 정책을 추가함
+   - 문서 PR 봇 승인: 조직 Owner가 `doguri-docs-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음. 공개 저장소는 GitHub이 `pull_request_target`을 기본으로 막으므로, 저장소 관리자가 Settings > Actions > Policies에 `docs-approve.yml`만 이 이벤트로 실행되도록 정책을 추가함
    - 커버리지 댓글: 조직 Owner가 `choonsik-coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
 2. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
@@ -54,14 +54,14 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `APPROVE_BOT_PRIVATE_KEY` | 저장소 Dependabot 시크릿 | 봇 승인을 쓰는 각 저장소 | `dependabot-approve`(앱 `dependa-approvebot`) |
 | `COVERAGE_BOT_PRIVATE_KEY` | 조직 Actions 시크릿 | backend, design-system, frontend, frontend_admin | `coverage-comment`(앱 `choonsik-coverage-reportbot`) |
 
-`docs-approvebot` 앱은 개인 키 없이 workload federation 정책으로 토큰을 받으므로 시크릿이 없음
+`doguri-docs-approvebot` 앱은 개인 키 없이 workload federation 정책으로 토큰을 받으므로 시크릿이 없음
 
 - `APPROVE_BOT_PRIVATE_KEY`는 Actions 시크릿에 두지 않음. Actions 시크릿은 쓰기 권한자가 올린 브랜치의 워크플로에도 전달되어 브랜치에서 워크플로를 고치면 승인 앱 키를 꺼낼 수 있기 때문임. 그래서 사람이 커밋을 올리거나 Update branch를 누른 Dependabot PR에는 봇 승인이 붙지 않음(처리 방법: playbook `conventions/repos.md` "보안 설정")
 - `COVERAGE_BOT_PRIVATE_KEY`는 포크 PR에는 전달되지 않지만 같은 저장소 브랜치의 워크플로에는 전달됨. 그래서 이 앱의 권한은 Pull requests 쓰기만 두고 Contents 권한은 주지 않음(#37). GitHub은 Contents 쓰기가 없는 앱의 승인을 필수 승인으로 세지 않으므로, 키가 새도 머지 조건을 채울 수 없음. Issues 쓰기만으로는 PR에 새 댓글을 달 수 없어 Pull requests 쓰기가 필요함(2026-12-23 시험)
 
 ## 문서 PR 봇 승인
 
-`.md`만 추가·수정하고 바뀐 줄(추가+삭제)이 20줄 이하인 PR을 `docs-approvebot` 앱이 승인함. 사람 승인이 필요한 나머지 PR에는 아무것도 하지 않고 실행 요약에 이유를 남김
+`.md`만 추가·수정하고 바뀐 줄(추가+삭제)이 20줄 이하인 PR을 `doguri-docs-approvebot` 앱이 승인함. 사람 승인이 필요한 나머지 PR에는 아무것도 하지 않고 실행 요약에 이유를 남김
 
 - 승인만 함. 필수 검사 확인과 머지는 작성자가 함
 - 사람이 승인: AI 지침 파일과 `.claude/`, `.kiro/`, `.github/`, 최상위 `conventions/`, 삭제·이름 변경, 파일 20개 초과, draft·포크·봇 PR, 기본 브랜치가 아닌 대상, `dev`·`main`·`hotfix/*`에서 온 PR. 전체 조건은 `.github/scripts/docs-approve.js`
@@ -74,8 +74,8 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 멈추는 방법
 
-1. 조직 Owner가 `docs-approvebot` 앱 설치를 일시 중지(Suspend)함. 모든 저장소에서 새 승인이 멈추며, 대상 PR의 `docs-approve` 실행은 실패함. 사람이 승인하면 머지할 수 있음
-2. 이미 남은 승인은 그대로이므로, 열린 PR에서 `docs-approvebot`의 승인을 찾아 따로 취소(Dismiss review)함
+1. 조직 Owner가 `doguri-docs-approvebot` 앱 설치를 일시 중지(Suspend)함. 모든 저장소에서 새 승인이 멈추며, 대상 PR의 `docs-approve` 실행은 실패함. 사람이 승인하면 머지할 수 있음
+2. 이미 남은 승인은 그대로이므로, 열린 PR에서 `doguri-docs-approvebot`의 승인을 찾아 따로 취소(Dismiss review)함
 3. `v1`은 다른 워크플로도 함께 되돌아가므로 먼저 옮기지 않음
 
 ## 저장소별 적용 현황
@@ -88,7 +88,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | frontend | 공개용 | 적용 | 적용 | - | 적용 |
 | frontend_admin | 공개용 | 적용 | 적용 | - | 적용 |
 | design-system | 공개용 | 적용 | 적용 | - | 적용 |
-| product-infra | 공개용 | 적용(lock 파일만 바뀐 PR) | - | - | - |
+| product-infra | 공개용 | 적용(lock 파일만 바뀐 PR) | - | - | 적용 |
 | backend-docs | 비공개용 | - | - | - | - |
 | engineering-playbook | 공개용 | - | - | - | 적용 |
 | frontend_recruiting_admin | 공개용 | - | - | - | - |
