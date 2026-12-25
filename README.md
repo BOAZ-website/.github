@@ -15,7 +15,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |
 | `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. major PR에는 분류·확인 항목 안내 댓글을 한 번 남김(머지는 막지 않음). 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
-| `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR을 조직 GitHub App `doguri-docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
+| `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR과 장애 hotfix PR을 조직 GitHub App `doguri-docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
 | `.github/workflows/docs-approve-run.yml` | 이 저장소 자신의 문서 PR 봇 승인 호출 파일. 앱 정책이 `v1`의 원본만 신뢰하므로 로컬 경로가 아닌 `@v1`로 부름 |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/workflows/script-tests.yml` | `.github/scripts/`를 바꾼 PR마다 스크립트 테스트를 돌림 |
@@ -66,6 +66,13 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 - 승인만 함. 필수 검사 확인과 머지는 작성자가 함
 - 사람이 승인: AI 지침 파일과 `.claude/`, `.kiro/`, `.github/`, 최상위 `conventions/`, 삭제·이름 변경, 파일 20개 초과, draft·포크·봇 PR, 기본 브랜치가 아닌 대상, `dev`·`main`·`hotfix/*`에서 온 PR. 전체 조건은 `.github/scripts/docs-approve.js`
 - 다른 PR의 머지 등으로 봇 승인이 사라졌는데 봇이 다시 실행되지 않으면 PR을 닫았다가 다시 엶
+
+장애 hotfix PR
+
+- backend, frontend, frontend_admin, design-system, product-infra에서 `hotfix/*` → `main`으로 올린 `[Hotfix]` PR이 열린 `[Hotfix]` 이슈 1개를 `Closes #번호`로 연결하면 승인함. 줄 수와 확장자는 보지 않음
+- 사람이 승인: 본문에 "장애 아님"이 있는 PR, `.github/`나 `CODEOWNERS`를 고친 PR, product-infra에서 `.tf`·`.tfvars`·`.md`가 아닌 파일을 고친 PR, 파일 300개 이상, draft·포크·봇 PR
+- 코드 내용은 확인하지 않으므로 사후 리뷰가 필요함. 규칙은 engineering-playbook `conventions/code-review.md` "장애 hotfix PR"
+- 제목·본문을 고친 뒤에는 봇이 다시 실행되지 않으므로 PR을 닫았다가 다시 엶
 
 시험 방법
 

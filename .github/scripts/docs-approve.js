@@ -1,4 +1,5 @@
-// 짧은 문서 PR 봇 승인: .md만 추가·수정하고 바뀐 줄이 20줄 이하인 PR을 조직 GitHub App docs-approvebot이 승인함
+// 짧은 문서 PR 봇 승인: .md만 추가·수정하고 바뀐 줄이 20줄 이하인 PR을 조직 GitHub App doguri-docs-approvebot이 승인함
+// 장애 hotfix PR 봇 승인: HOTFIX_REPOS에서 main으로 보내는 hotfix/* PR이 열린 [Hotfix] 이슈를 Closes로 연결하면 승인함. 코드 내용은 보지 않으므로 사람이 사후 리뷰함
 // 판정은 이벤트 값이 아니라 API로 다시 읽은 현재 PR로 함. 파일명은 신뢰하지 않음(실행 로그에 남기지 않고 실행 요약에만 이스케이프해 적음)
 // 호출: .github/workflows/docs-approve.yml. 테스트: node .github/scripts/docs-approve.test.js
 'use strict';
@@ -11,13 +12,55 @@ const MAX_LINES = 20;
 const HUMAN_NAMES = ['agents.md', 'claude.md', 'skill.md', 'agents.override.md', 'claude.local.md', 'gemini.md'];
 const HUMAN_DIRS = ['.claude', '.kiro', '.github']; // 모든 깊이
 const HUMAN_TOP_DIR = 'conventions'; // 저장소 최상위만
+// 장애 hotfix를 봇이 승인하는 저장소
+const HOTFIX_REPOS = ['backend', 'frontend', 'frontend_admin', 'design-system', 'product-infra'];
+// product-infra는 Terraform 코드와 문서만 봇이 승인함. scripts/, tests/, 검사 설정은 plan 게이트를 약하게 만들 수 있어 사람이 승인함
+const INFRA_FILE = /\.(tf|tfvars|md)$/;
+const COMPARE_LIMIT = 300; // compare API가 돌려주는 파일 수의 상한. 이만큼 오면 잘렸을 수 있음
 
-// 승인 대상이면 null, 아니면 이유를 돌려줌
-function judge(pr, files, tree) {
+const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main' && pr.base.repo.default_branch !== 'main';
+const pathParts = (path) => path.normalize('NFKC').toLowerCase().split('/');
+
+// 본문의 Closes 이슈 번호. 템플릿의 HTML 주석은 뺌. 1개가 아니면 null
+function closesNumber(body) {
+  const found = [...(body || '').replace(/<!--[\s\S]*?(-->|$)/g, '').matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)\b/gi)];
+  const numbers = new Set(found.map((m) => Number(m[1])));
+  return numbers.size === 1 ? [...numbers][0] : null;
+}
+
+// 두 종류에 공통인 조건
+function judgeCommon(pr) {
   if (pr.state !== 'open') return '열린 PR이 아님';
   if (pr.draft) return 'draft PR임';
   if (pr.user?.type !== 'User') return '작성자가 사람 계정이 아님';
   if (!pr.head.repo || pr.head.repo.id !== pr.base.repo.id) return '같은 저장소의 브랜치가 아님';
+  return null;
+}
+
+// 장애 hotfix: 승인 대상이면 null, 아니면 이유를 돌려줌
+function judgeHotfix(pr, files, issue) {
+  const common = judgeCommon(pr);
+  if (common) return common;
+  if (!HOTFIX_REPOS.includes(pr.base.repo.name)) return 'hotfix를 봇이 승인하는 저장소가 아님';
+  if (!/^\[Hotfix\]\s+\S/i.test(pr.title)) return '제목이 [Hotfix]로 시작하지 않음';
+  if (/장애\s*아님/.test(pr.body || '')) return '장애가 아닌 hotfix는 PM이 승인함';
+  if (!issue) return '본문에 Closes로 연결한 이슈가 정확히 1개가 아님';
+  if (issue.pull_request || issue.state !== 'open' || !/^\[Hotfix\]\s+\S/i.test(issue.title)) return '연결한 이슈가 열린 [Hotfix] 이슈가 아님';
+  if (!files?.length || files.length >= COMPARE_LIMIT) return `바뀐 파일이 1~${COMPARE_LIMIT - 1}개가 아님`;
+  for (const f of files) {
+    for (const path of [f.filename, f.previous_filename].filter(Boolean)) {
+      const parts = pathParts(path);
+      if (pr.base.repo.name === 'product-infra' && !INFRA_FILE.test(path)) return `Terraform 코드·문서가 아닌 파일: ${JSON.stringify(path)}`;
+      if (parts.includes('.github') || parts.at(-1) === 'codeowners') return `사람이 승인하는 경로: ${JSON.stringify(path)}`;
+    }
+  }
+  return null;
+}
+
+// 짧은 문서: 승인 대상이면 null, 아니면 이유를 돌려줌
+function judge(pr, files, tree) {
+  const common = judgeCommon(pr);
+  if (common) return common;
   if (pr.base.ref !== pr.base.repo.default_branch) return '대상이 기본 브랜치가 아님';
   if (/^(dev|main|hotfix\/.*)$/.test(pr.head.ref)) return 'dev, main, hotfix/* 브랜치에서 온 PR임';
   if (!files?.length || files.length > MAX_FILES) return `바뀐 파일이 1~${MAX_FILES}개가 아님`;
@@ -29,7 +72,7 @@ function judge(pr, files, tree) {
     const name = JSON.stringify(f.filename);
     if (f.status !== 'added' && f.status !== 'modified') return `추가·수정이 아닌 파일: ${name}`;
     if (!f.filename.endsWith('.md')) return `.md가 아닌 파일: ${name}`;
-    const dirs = f.filename.normalize('NFKC').toLowerCase().split('/');
+    const dirs = pathParts(f.filename);
     const base = dirs.pop();
     if (HUMAN_NAMES.includes(base) || dirs.some((d) => HUMAN_DIRS.includes(d)) || dirs[0] === HUMAN_TOP_DIR) return `사람이 승인하는 경로: ${name}`;
     // 줄 단위로 비교할 수 없는 파일은 0줄로 집계되고 patch가 없음
@@ -46,6 +89,11 @@ function judge(pr, files, tree) {
 async function readAndJudge(github, repo, number) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   const { data: diff } = await github.rest.repos.compareCommitsWithBasehead({ ...repo, basehead: `${pr.base.sha}...${pr.head.sha}` });
+  if (isHotfix(pr)) {
+    const number = closesNumber(pr.body);
+    const issue = number && (await github.rest.issues.get({ ...repo, issue_number: number })).data;
+    return { sha: pr.head.sha, reason: judgeHotfix(pr, diff.files, issue) };
+  }
   const { data: tree } = await github.rest.git.getTree({ ...repo, tree_sha: pr.head.sha, recursive: '1' });
   return { sha: pr.head.sha, reason: judge(pr, diff.files, tree) };
 }
@@ -71,7 +119,9 @@ async function approve({ github, context, core, sha, botLogin }) {
   const last = reviews.filter((r) => r.user?.login === botLogin && (r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')).pop();
   const review = last?.state === 'APPROVED' && last.commit_id === sha ? last : (await github.rest.pulls.createReview({
     ...pull, commit_id: sha, event: 'APPROVE',
-    body: '문서만 바꾼 짧은 PR이라 봇이 승인함. 필수 검사를 확인하고 작성자가 직접 머지해 주세요.',
+    body: isHotfix(context.payload.pull_request)
+      ? '장애 hotfix PR이라 봇이 승인함. 코드 내용은 검토하지 않음. 필수 검사를 확인하고 직접 머지해 주세요. 지정된 리뷰어는 복구 뒤 첫 업무일까지 사후 리뷰를 남겨 주세요.'
+      : '문서만 바꾼 짧은 PR이라 봇이 승인함. 필수 검사를 확인하고 작성자가 직접 머지해 주세요.',
   })).data;
 
   let reason;
@@ -99,4 +149,4 @@ async function approve({ github, context, core, sha, botLogin }) {
   if (failure) throw failure;
 }
 
-module.exports = { judge, check, approve };
+module.exports = { judge, judgeHotfix, closesNumber, check, approve };
