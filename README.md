@@ -124,3 +124,9 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 - 되돌리기: 조직 Owner가 `v1`을 직전 고정 태그로 옮김. 옮길 수 없으면 저장소 호출 파일을 `@v1.x.y`(정상 고정 태그)로 바꾸는 PR을 올림. 이 저장소 자신의 검사는 로컬 경로로 부르므로 `v1`을 옮겨도 바뀌지 않음. 문제 커밋을 되돌리는 PR을 올림
 - 워크플로, 공통 액션, 검사 코드, 견본, 템플릿, CODEOWNERS 변경은 `master` 팀 승인이 필요함(`.github/CODEOWNERS`). `master`는 서비스운영팀장과 같은 기수 서비스운영팀원 1명으로 구성된 고정 팀임
 - 상세 절차: playbook `process/repo-rule-keeper.md`
+
+## 라이선스
+
+Copyright 2026 BOAZ contributors
+
+이 저장소의 코드(워크플로, 공통 액션, 검사 코드, 견본)는 [Apache-2.0](./LICENSE)으로 배포합니다. BOAZ 이름과 로고, 조직 프로필의 이미지는 이 라이선스에 포함되지 않습니다.
