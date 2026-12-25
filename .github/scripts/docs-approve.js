@@ -1,0 +1,102 @@
+// 짧은 문서 PR 봇 승인: .md만 추가·수정하고 바뀐 줄이 20줄 이하인 PR을 조직 GitHub App docs-approvebot이 승인함
+// 판정은 이벤트 값이 아니라 API로 다시 읽은 현재 PR로 함. 파일명은 신뢰하지 않음(실행 로그에 남기지 않고 실행 요약에만 이스케이프해 적음)
+// 호출: .github/workflows/docs-approve.yml. 테스트: node .github/scripts/docs-approve.test.js
+'use strict';
+
+// 파일 수와 바뀐 줄(추가+삭제) 합계의 상한
+// compare API는 파일 목록을 첫 쪽에 300개까지 담으므로, 상한을 넘는 PR이 상한 이하로 잘려 보이지 않음
+const MAX_FILES = 20;
+const MAX_LINES = 20;
+// 사람이 승인하는 경로. NFKC 정규화와 소문자 변환 뒤 비교함
+const HUMAN_NAMES = ['agents.md', 'claude.md', 'skill.md', 'agents.override.md', 'claude.local.md', 'gemini.md'];
+const HUMAN_DIRS = ['.claude', '.kiro', '.github']; // 모든 깊이
+const HUMAN_TOP_DIR = 'conventions'; // 저장소 최상위만
+
+// 승인 대상이면 null, 아니면 이유를 돌려줌
+function judge(pr, files, tree) {
+  if (pr.state !== 'open') return '열린 PR이 아님';
+  if (pr.draft) return 'draft PR임';
+  if (pr.user?.type !== 'User') return '작성자가 사람 계정이 아님';
+  if (!pr.head.repo || pr.head.repo.id !== pr.base.repo.id) return '같은 저장소의 브랜치가 아님';
+  if (pr.base.ref !== pr.base.repo.default_branch) return '대상이 기본 브랜치가 아님';
+  if (/^(dev|main|hotfix\/.*)$/.test(pr.head.ref)) return 'dev, main, hotfix/* 브랜치에서 온 PR임';
+  if (!files?.length || files.length > MAX_FILES) return `바뀐 파일이 1~${MAX_FILES}개가 아님`;
+  if (tree.truncated) return '파일 트리가 잘려 와서 확인할 수 없음';
+
+  const modes = new Map(tree.tree.map((e) => [e.path, e.mode]));
+  let total = 0;
+  for (const f of files) {
+    const name = JSON.stringify(f.filename);
+    if (f.status !== 'added' && f.status !== 'modified') return `추가·수정이 아닌 파일: ${name}`;
+    if (!f.filename.endsWith('.md')) return `.md가 아닌 파일: ${name}`;
+    const dirs = f.filename.normalize('NFKC').toLowerCase().split('/');
+    const base = dirs.pop();
+    if (HUMAN_NAMES.includes(base) || dirs.some((d) => HUMAN_DIRS.includes(d)) || dirs[0] === HUMAN_TOP_DIR) return `사람이 승인하는 경로: ${name}`;
+    // 줄 단위로 비교할 수 없는 파일은 0줄로 집계되고 patch가 없음
+    const lines = f.additions + f.deletions;
+    if (!(lines >= 1) || !f.patch) return `바뀐 줄을 확인할 수 없는 파일: ${name}`;
+    if (modes.get(f.filename) !== '100644') return `일반 파일(100644)이 아닌 파일: ${name}`;
+    total += lines;
+  }
+  if (total > MAX_LINES) return `바뀐 줄이 ${total}줄로 ${MAX_LINES}줄을 넘음`;
+  return null;
+}
+
+// 현재 PR을 읽어 판정함. 파일 목록은 두 커밋을 지정해 받으므로 조회 도중 새 커밋이 올라와도 섞이지 않음
+async function readAndJudge(github, repo, number) {
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  const { data: diff } = await github.rest.repos.compareCommitsWithBasehead({ ...repo, basehead: `${pr.base.sha}...${pr.head.sha}` });
+  const { data: tree } = await github.rest.git.getTree({ ...repo, tree_sha: pr.head.sha, recursive: '1' });
+  return { sha: pr.head.sha, reason: judge(pr, diff.files, tree) };
+}
+
+async function report(core, reason) {
+  const safe = reason.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  await core.summary.addRaw(`봇이 승인하지 않음. 사람이 리뷰하고 승인함\n\n<pre>${safe}</pre>\n`).write();
+}
+
+// 1단계(GITHUB_TOKEN): 승인 대상이면 판정한 커밋을 sha 출력으로 넘김
+async function check({ github, context, core }) {
+  const { sha, reason } = await readAndJudge(github, context.repo, context.payload.pull_request.number);
+  if (reason) return report(core, reason);
+  core.setOutput('sha', sha);
+}
+
+// 2단계(앱 토큰): 판정한 커밋을 승인한 뒤 다시 판정하고, 통과하지 못하면 승인을 거둠
+async function approve({ github, context, core, sha, botLogin }) {
+  const number = context.payload.pull_request.number;
+  const pull = { ...context.repo, pull_number: number };
+  const reviews = await github.paginate(github.rest.pulls.listReviews, { ...pull, per_page: 100 });
+  // 이 앱의 마지막 승인·변경 요청이 같은 커밋의 승인이면 다시 승인하지 않고 재확인만 함
+  const last = reviews.filter((r) => r.user?.login === botLogin && (r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')).pop();
+  const review = last?.state === 'APPROVED' && last.commit_id === sha ? last : (await github.rest.pulls.createReview({
+    ...pull, commit_id: sha, event: 'APPROVE',
+    body: '문서만 바꾼 짧은 PR이라 봇이 승인함. 필수 검사를 확인하고 작성자가 직접 머지해 주세요.',
+  })).data;
+
+  let reason;
+  let failure;
+  try {
+    const now = await readAndJudge(github, context.repo, number);
+    reason = now.sha !== sha ? '승인하는 사이에 새 커밋이 올라옴' : now.reason;
+  } catch (e) {
+    failure = e;
+    reason = '승인 뒤 재확인에 실패함';
+  }
+  if (!reason) return;
+
+  try {
+    await github.rest.pulls.dismissReview({ ...pull, review_id: review.id, message: '승인 뒤 재확인을 통과하지 못해 봇 승인을 취소함' });
+  } catch (e) {
+    await github.rest.pulls.createReview({
+      ...pull, event: 'REQUEST_CHANGES',
+      body: '승인 뒤 재확인을 통과하지 못했으나 봇 승인을 취소하지 못해 머지를 막음. 사람이 확인한 뒤 이 리뷰를 취소해 주세요.',
+    });
+    await report(core, reason);
+    throw new Error(`봇 승인 취소가 거부되어 REQUEST_CHANGES를 남김: ${e.message}`);
+  }
+  await report(core, reason);
+  if (failure) throw failure;
+}
+
+module.exports = { judge, check, approve };
