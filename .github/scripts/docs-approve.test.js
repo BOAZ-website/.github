@@ -1,15 +1,22 @@
 // 문서 PR 봇 승인 판정과 승인·재확인 확인. 실행: node .github/scripts/docs-approve.test.js
 'use strict';
 const assert = require('assert');
-const { judge, check, approve } = require('./docs-approve.js');
+const { judge, judgeHotfix, closesNumber, check, approve } = require('./docs-approve.js');
 
-const BOT = 'docs-approvebot[bot]';
+const BOT = 'doguri-docs-approvebot[bot]';
 const basePr = () => ({
   state: 'open', draft: false, user: { type: 'User' },
   head: { sha: 'h1', ref: 'docs/1-x', repo: { id: 1 } },
   base: { sha: 'b1', ref: 'dev', repo: { id: 1, default_branch: 'dev' } },
 });
 const pr = (edit) => { const p = basePr(); edit?.(p); return p; };
+const hotfixPr = (edit) => pr((p) => {
+  Object.assign(p, { title: '[Hotfix] 로그인 500', body: '* Issue Number: Closes #9' });
+  p.head.ref = 'hotfix/9-login';
+  Object.assign(p.base, { ref: 'main', repo: { id: 1, name: 'backend', default_branch: 'dev' } });
+  edit?.(p);
+});
+const hotfixIssue = (over) => ({ state: 'open', title: '[Hotfix] 로그인 500', ...over });
 const file = (filename, additions = 1, deletions = 0, extra) => ({ filename, status: 'modified', additions, deletions, patch: '@@', ...extra });
 const treeOf = (files, mode = '100644') => ({ truncated: false, tree: files.map((f) => ({ path: f.filename, mode })) });
 const run = (files, p = pr(), tree = treeOf(files)) => judge(p, files, tree);
@@ -17,8 +24,8 @@ const ok = (...a) => assert.strictEqual(run(...a), null, JSON.stringify(a[0]));
 const no = (...a) => assert.strictEqual(typeof run(...a), 'string', JSON.stringify(a));
 
 // 가짜 github·core. prs는 pulls.get을 부를 때마다 차례로 돌려주고 마지막 값을 반복함(Error면 던짐)
-function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismissError } = {}) {
-  const calls = { approve: [], requestChanges: [], dismiss: [], summary: '', outputs: {}, compare: [], tree: [] };
+function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismissError, issue = hotfixIssue() } = {}) {
+  const calls = { approve: [], requestChanges: [], dismiss: [], summary: '', outputs: {}, compare: [], tree: [], issues: [] };
   let n = 0;
   const listReviews = () => {};
   const github = {
@@ -35,6 +42,7 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
         dismissReview: async (a) => { if (dismissError) throw dismissError; calls.dismiss.push(a); },
       },
       repos: { compareCommitsWithBasehead: async (a) => { calls.compare.push(a.basehead); return { data: { files } }; } },
+      issues: { get: async (a) => { calls.issues.push(a.issue_number); return { data: issue }; } },
       git: { getTree: async (a) => { calls.tree.push([a.tree_sha, a.recursive]); return { data: treeOf(files) }; } },
     },
   };
@@ -42,7 +50,7 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
     setOutput: (k, v) => { calls.outputs[k] = v; },
     summary: { addRaw(s) { calls.summary += s; return this; }, async write() {} },
   };
-  const context = { repo: { owner: 'BOAZ-website', repo: 'sample' }, payload: { pull_request: { number: 7 } } };
+  const context = { repo: { owner: 'BOAZ-website', repo: 'sample' }, payload: { pull_request: { ...(prs[0] instanceof Error ? pr() : prs[0]), number: 7 } } };
   return { calls, args: { github, context, core, sha: 'h1', botLogin: BOT } };
 }
 
@@ -149,6 +157,54 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
   f = fake({ prs: [pr((p) => { p.head.sha = 'h2'; })], dismissError: new Error('Forbidden') });
   await assert.rejects(approve(f.args), /REQUEST_CHANGES/);
   assert.strictEqual(f.calls.requestChanges.length, 1);
+
+  // 장애 hotfix: 조건을 모두 지키면 줄 수·확장자와 관계없이 승인
+  const code = [file('src/a.java', 300), file('b.ts', 0, 9, { status: 'removed' })];
+  const hot = (p = hotfixPr(), files = code, i = hotfixIssue()) => judgeHotfix(p, files, i);
+  const hotNo = (...a) => assert.strictEqual(typeof hot(...a), 'string', JSON.stringify(a));
+  assert.strictEqual(hot(), null);
+  for (const name of ['backend', 'frontend', 'frontend_admin', 'design-system']) assert.strictEqual(hot(hotfixPr((p) => { p.base.repo.name = name; })), null);
+  for (const name of ['product-infra', 'engineering-playbook', '.github']) hotNo(hotfixPr((p) => { p.base.repo.name = name; }));
+  for (const title of ['[Fix] 로그인', '로그인 [Hotfix] x', '[Hotfix]']) hotNo(hotfixPr((p) => { p.title = title; }));
+  for (const body of ['장애 아님. Closes #9', '**장애아님**']) hotNo(hotfixPr((p) => { p.body = body; }));
+  hotNo(hotfixPr((p) => { p.draft = true; }));
+  hotNo(hotfixPr((p) => { p.user.type = 'Bot'; }));
+  hotNo(hotfixPr((p) => { p.head.repo = { id: 2 }; }));
+  // 이슈: 없음, 닫힘, 다른 종류, PR 번호
+  for (const i of [null, hotfixIssue({ state: 'closed' }), hotfixIssue({ title: '[Fix] x' }), hotfixIssue({ pull_request: {} })]) hotNo(hotfixPr(), code, i);
+  // 파일: 없음, 300개 이상, .github와 CODEOWNERS(이동 전 경로 포함)
+  hotNo(hotfixPr(), []);
+  hotNo(hotfixPr(), null);
+  hotNo(hotfixPr(), many(300));
+  assert.strictEqual(hot(hotfixPr(), many(299)), null);
+  for (const path of ['.github/workflows/cd.yml', 'a/.GitHub/x', 'CODEOWNERS', 'docs/codeowners']) {
+    hotNo(hotfixPr(), [...code, file(path)]);
+    hotNo(hotfixPr(), [file('x', 0, 0, { status: 'renamed', previous_filename: path })]);
+  }
+  // 본문의 Closes: 정확히 1개만. HTML 주석과 다른 저장소 이슈는 세지 않음
+  assert.strictEqual(closesNumber('Closes #9'), 9);
+  assert.strictEqual(closesNumber('Closes #9\nfixes #9 <!-- Closes #1 -->'), 9);
+  for (const body of [null, '', '#9', 'Refs #9', '<!-- Closes #9 -->', '<!-- Closes #9', 'Closes #9, closes #8', 'Closes BOAZ-website/x#9']) assert.strictEqual(closesNumber(body), null, body);
+
+  // hotfix 전체 흐름: 이슈를 읽고 승인하며 사후 리뷰를 안내함. 문서 PR은 이슈를 읽지 않음
+  f = fake({ prs: [hotfixPr()], files: code });
+  await check(f.args);
+  await approve(f.args);
+  assert.deepStrictEqual([f.calls.outputs.sha, f.calls.issues, f.calls.approve.length, f.calls.dismiss.length], ['h1', [9, 9], 1, 0]);
+  assert.ok(f.calls.approve[0].body.includes('사후 리뷰'));
+  f = fake();
+  await approve(f.args);
+  assert.ok(f.calls.approve[0].body.startsWith('문서만') && f.calls.issues.length === 0);
+  // dev로 보내는 역머지와 이슈를 연결하지 않은 hotfix는 승인하지 않음
+  for (const edit of [(p) => { p.base.ref = 'dev'; }, (p) => { p.body = ''; }]) {
+    f = fake({ prs: [hotfixPr(edit)], files: code });
+    await check(f.args);
+    assert.deepStrictEqual(f.calls.outputs, {});
+  }
+  // 승인 직후 조건을 벗어나면 취소함
+  f = fake({ prs: [hotfixPr((p) => { p.title = '[Fix] x'; })], files: code });
+  await approve(f.args);
+  assert.strictEqual(f.calls.dismiss.length, 1);
 
   console.log('docs-approve 검사 통과');
 })().catch((e) => { console.error(e); process.exit(1); });
