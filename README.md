@@ -15,10 +15,11 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |
 | `.github/workflows/dependabot-approve.yml` | 모든 Dependabot PR에 업데이트 종류 라벨(`🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`)을 붙이고, minor·patch는 조직 GitHub App `dependa-approvebot`이 승인함. major PR에는 분류·확인 항목 안내 댓글을 한 번 남김(머지는 막지 않음). 승인 대상과 예외는 playbook `conventions/repos.md` "보안 설정" |
+| `.github/workflows/docs-approve.yml` | `.md`만 바꾼 짧은 PR을 조직 GitHub App `docs-approvebot`이 승인함. 조건과 시험·중지 방법은 [문서 PR 봇 승인](#문서-pr-봇-승인) |
 | `.github/workflows/gradle-dependency-submission.yml` | Gradle 저장소의 의존성(전이 의존성 포함)을 GitHub 의존성 그래프에 제출함. 이 제출이 없으면 Dependabot 취약점 알림이 Gradle 라이브러리를 검사하지 못함 |
 | `.github/workflows/script-tests.yml` | `.github/scripts/`를 바꾼 PR마다 스크립트 테스트를 돌림 |
 | `.github/actions/coverage-comment/` | PR 커버리지 댓글 공통 액션. 전체 커버리지(기준 브랜치 대비 변화)와 바꾼 줄의 커버리지를 댓글 하나로 남기고 커밋마다 갱신함. 쓰는 방법은 아래 적용 방법 |
-| `.github/scripts/` | repo-rule-keeper 검사 코드, 커버리지 댓글 코드와 각 테스트 |
+| `.github/scripts/` | repo-rule-keeper 검사 코드, 커버리지 댓글 코드, 문서 PR 승인 코드와 각 테스트 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
 | `templates/` | 각 저장소에 복사하는 공통 견본(CODEOWNERS, 이슈·PR 템플릿) |
@@ -30,10 +31,12 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 1. 준비(쓰는 기능만)
    - Dependabot 봇 승인: 조직 Owner가 `dependa-approvebot` 앱 설치 대상에 저장소를 추가함. 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록함. 라벨 `🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`를 만듦(없으면 GitHub가 기본 색으로 만들므로 팀 색을 쓰려면 backend 라벨을 복사함). 저장소에 `.github/dependabot.yml`이 있어야 PR이 올라옴
+   - 문서 PR 봇 승인: 조직 Owner가 `docs-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음
    - 커버리지 댓글: 조직 Owner가 `choonsik-coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
 2. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
    - `dependabot-approve.yml`은 봇 승인을 쓰는 저장소만 복사함
+   - `docs-approve.yml`은 문서 PR 봇 승인을 쓰는 저장소만 복사함
    - `gradle-dependency-submission.yml`은 Gradle 저장소만 복사함. 복사한 뒤 Actions 탭에서 한 번 수동 실행하고, Insights의 Dependency graph에 Maven 패키지가 나타나는지 확인함
    - 커버리지 댓글은 호출 파일이 아니라 테스트 잡의 단계로 넣음: 커버리지 결과 파일을 만든 뒤 `uses: BOAZ-website/.github/.github/actions/coverage-comment@v1`(`with:`에 `file: <결과 파일>`, `app-private-key: ${{ secrets.COVERAGE_BOT_PRIVATE_KEY }}`)를 잡 마지막에 두고 잡 권한에 `pull-requests: write`를 더함
 3. 저장소 룰셋(브랜치 보호 규칙)의 필수 검사에 검사 결과 이름을 넣음. 이름은 PR 대상 브랜치에 따라 다름
@@ -50,8 +53,29 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `APPROVE_BOT_PRIVATE_KEY` | 저장소 Dependabot 시크릿 | 봇 승인을 쓰는 각 저장소 | `dependabot-approve`(앱 `dependa-approvebot`) |
 | `COVERAGE_BOT_PRIVATE_KEY` | 조직 Actions 시크릿 | backend, design-system, frontend, frontend_admin | `coverage-comment`(앱 `choonsik-coverage-reportbot`) |
 
+`docs-approvebot` 앱은 개인 키 없이 workload federation 정책으로 토큰을 받으므로 시크릿이 없음
+
 - `APPROVE_BOT_PRIVATE_KEY`는 Actions 시크릿에 두지 않음. Actions 시크릿은 쓰기 권한자가 올린 브랜치의 워크플로에도 전달되어 브랜치에서 워크플로를 고치면 승인 앱 키를 꺼낼 수 있기 때문임. 그래서 사람이 커밋을 올리거나 Update branch를 누른 Dependabot PR에는 봇 승인이 붙지 않음(처리 방법: playbook `conventions/repos.md` "보안 설정")
 - `COVERAGE_BOT_PRIVATE_KEY`는 포크 PR에는 전달되지 않지만 같은 저장소 브랜치의 워크플로에는 전달됨. 그래서 이 앱의 권한은 Pull requests 쓰기만 두고 Contents 권한은 주지 않음(#37). GitHub은 Contents 쓰기가 없는 앱의 승인을 필수 승인으로 세지 않으므로, 키가 새도 머지 조건을 채울 수 없음. Issues 쓰기만으로는 PR에 새 댓글을 달 수 없어 Pull requests 쓰기가 필요함(2026-12-23 시험)
+
+## 문서 PR 봇 승인
+
+`.md`만 추가·수정하고 바뀐 줄(추가+삭제)이 20줄 이하인 PR을 `docs-approvebot` 앱이 승인함. 사람 승인이 필요한 나머지 PR에는 아무것도 하지 않고 실행 요약에 이유를 남김
+
+- 승인만 함. 필수 검사 확인과 머지는 작성자가 함
+- 사람이 승인: AI 지침 파일과 `.claude/`, `.kiro/`, `.github/`, 최상위 `conventions/`, 삭제·이름 변경, 파일 20개 초과, draft·포크·봇 PR, 기본 브랜치가 아닌 대상, `dev`·`main`·`hotfix/*`에서 온 PR. 전체 조건은 `.github/scripts/docs-approve.js`
+- 다른 PR의 머지 등으로 봇 승인이 사라졌는데 봇이 다시 실행되지 않으면 PR을 닫았다가 다시 엶
+
+시험 방법
+
+- 코드: `node .github/scripts/docs-approve.test.js`
+- 이 봇에는 [고치는 방법](#고치는-방법)의 "커밋 SHA로 먼저 시험"을 쓸 수 없음. 앱 정책이 `v1`의 워크플로만 신뢰해 토큰이 발급되지 않음. `main`에 머지하고 `v1`을 옮긴 뒤 시험 저장소의 PR로 확인함
+
+멈추는 방법
+
+1. 조직 Owner가 `docs-approvebot` 앱 설치를 일시 중지(Suspend)함. 모든 저장소에서 새 승인이 멈추며, 대상 PR의 `docs-approve` 실행은 실패함. 사람이 승인하면 머지할 수 있음
+2. 이미 남은 승인은 그대로이므로, 열린 PR에서 `docs-approvebot`의 승인을 찾아 따로 취소(Dismiss review)함
+3. `v1`은 다른 워크플로도 함께 되돌아가므로 먼저 옮기지 않음
 
 ## 저장소별 적용 현황
 
@@ -84,7 +108,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 ## 고치는 방법
 
-1. 이슈를 만들고 `main` 대상 PR을 올림. 스크립트를 고쳤으면 `node .github/scripts/repo-rule-keeper.test.js`와 `node .github/scripts/coverage-summary.test.js`로 테스트함
+1. 이슈를 만들고 `main` 대상 PR을 올림. 스크립트를 고쳤으면 `node .github/scripts/repo-rule-keeper.test.js`, `node .github/scripts/coverage-summary.test.js`, `node .github/scripts/docs-approve.test.js`로 테스트함
 2. 머지한 뒤 저장소 한 곳의 호출 파일을 `@v1` 대신 머지한 커밋 SHA로 잠시 바꿔 먼저 시험함
 3. 조직 Owner가 `v1`을 옮기고, 실제 저장소 PR에서 다시 확인한 다음 고정 태그 `v1.N.M`을 붙임. 태그 명령은 playbook `process/repo-rule-keeper.md` "운영"
    - 이슈 댓글로 PR을 다시 검사하는 경로는 이 저장소 안에서 `@v1`을 부르므로, `v1`을 옮기기 전에는 PR 이벤트(본문 수정, 커밋 추가)로 시험함
