@@ -1,0 +1,13 @@
+# 조직 .github 저장소 자신의 문서 PR 봇 승인 호출 파일. 원본 docs-approve.yml과 이름이 겹쳐 -run을 붙임
+# 앱 정책이 v1의 원본만 신뢰하므로 로컬 경로가 아닌 @v1로 부름. 나머지는 workflow-templates/docs-approve.yml과 같음
+name: "🤖 docs-approve"
+on:
+  pull_request_target: { types: [opened, synchronize, reopened, ready_for_review, edited] }
+permissions: { contents: read, pull-requests: read, id-token: write }
+jobs:
+  approve:
+    if: github.event.action != 'edited' || github.event.changes.base
+    concurrency:
+      group: docs-approve-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    uses: BOAZ-website/.github/.github/workflows/docs-approve.yml@v1
