@@ -1,6 +1,5 @@
 # .github
 
-
 BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 - 규칙의 기준 문서는 [engineering-playbook](https://github.com/BOAZ-website/engineering-playbook)임. 이 저장소에는 규칙을 검사·자동화하는 코드와, 저장소에 복사하는 견본·템플릿을 둠. 규칙 내용은 이 README에 다시 적지 않고 playbook으로 연결함
