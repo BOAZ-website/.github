@@ -1,4 +1,4 @@
-// 짧은 문서 PR 봇 승인: .md만 추가·수정하고 바뀐 줄이 20줄 이하인 PR을 조직 GitHub App doguri-docs-approvebot이 승인함
+// 짧은 문서 PR 봇 승인: .md만 추가·수정하고 바뀐 줄이 20줄 이하인 PR을 조직 GitHub App doguri-approvebot이 승인함
 // 장애 hotfix PR 봇 승인: HOTFIX_REPOS에서 main으로 보내는 hotfix/* PR이 열린 [Hotfix] 이슈를 Closes로 연결하면 승인함. 코드 내용은 보지 않으므로 사람이 사후 리뷰함
 // 판정은 이벤트 값이 아니라 API로 다시 읽은 현재 PR로 함. 파일명은 신뢰하지 않음(실행 로그에 남기지 않고 실행 요약에만 이스케이프해 적음)
 // 호출: .github/workflows/docs-approve.yml. 테스트: node .github/scripts/docs-approve.test.js
@@ -120,7 +120,7 @@ async function approve({ github, context, core, sha, botLogin }) {
   const review = last?.state === 'APPROVED' && last.commit_id === sha ? last : (await github.rest.pulls.createReview({
     ...pull, commit_id: sha, event: 'APPROVE',
     body: isHotfix(context.payload.pull_request)
-      ? '장애 hotfix PR이라 봇이 승인함. 코드 내용은 검토하지 않음. 필수 검사를 확인하고 직접 머지해 주세요. 지정된 리뷰어는 복구 뒤 첫 업무일까지 사후 리뷰를 남겨 주세요.'
+      ? '장애 hotfix PR이라 봇이 승인함. 코드 내용은 검토하지 않음. 필수 검사를 확인하고 직접 머지해 주세요. 지정된 리뷰어는 복구 뒤 24시간 안에 사후 리뷰를 남겨 주세요.'
       : '문서만 바꾼 짧은 PR이라 봇이 승인함. 필수 검사를 확인하고 작성자가 직접 머지해 주세요.',
   })).data;
 

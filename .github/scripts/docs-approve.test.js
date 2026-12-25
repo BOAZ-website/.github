@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { judge, judgeHotfix, closesNumber, check, approve } = require('./docs-approve.js');
 
-const BOT = 'doguri-docs-approvebot[bot]';
+const BOT = 'doguri-approvebot[bot]';
 const basePr = () => ({
   state: 'open', draft: false, user: { type: 'User' },
   head: { sha: 'h1', ref: 'docs/1-x', repo: { id: 1 } },
