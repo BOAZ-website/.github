@@ -23,7 +23,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 | `.github/scripts/` | repo-rule-keeper 검사 코드, 커버리지 댓글 코드, 문서 PR 승인 코드와 각 테스트 |
 | `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md` | 자체 템플릿이 없는 저장소에 적용되는 조직 기본 템플릿 |
 | `workflow-templates/` | 각 저장소에 복사하는 호출 파일 견본. 저장소의 Actions 탭 "New workflow"에도 보임 |
-| `templates/` | 각 저장소에 복사하는 공통 견본(CODEOWNERS, 이슈·PR 템플릿) |
+| `templates/` | 각 저장소에 복사하는 공통 견본(`CODEOWNERS`, 이슈·PR 템플릿, `AGENTS.md`, `CLAUDE.md`, `githooks/commit-msg`) |
 | `profile/README.md` | 조직 첫 화면에 보이는 프로필 |
 
 ## 저장소에 적용하는 방법
