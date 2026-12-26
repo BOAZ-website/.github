@@ -34,16 +34,20 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
    - Dependabot 봇 승인: 조직 Owner가 `dependa-approvebot` 앱 설치 대상에 저장소를 추가함. 저장소 Dependabot 시크릿 `APPROVE_BOT_PRIVATE_KEY`를 등록함. 라벨 `🔴 MAJOR`, `🟡 MINOR`, `🟢 PATCH`를 만듦(없으면 GitHub가 기본 색으로 만들므로 팀 색을 쓰려면 backend 라벨을 복사함). 저장소에 `.github/dependabot.yml`이 있어야 PR이 올라옴
    - 문서 PR 봇 승인: 조직 Owner가 `doguri-approvebot` 앱 설치 대상에 저장소를 추가하고, 앱에 저장소의 workload federation 정책을 등록함. 시크릿은 없음. 공개 저장소는 GitHub이 `pull_request_target`을 기본으로 막으므로, 저장소 관리자가 Settings > Actions > Policies에 `docs-approve.yml`만 이 이벤트로 실행되도록 정책을 추가함
    - 커버리지 댓글: 조직 Owner가 `choonsik-coverage-reportbot` 앱 설치 대상과 조직 시크릿 `COVERAGE_BOT_PRIVATE_KEY`의 공개 범위에 저장소를 추가함
-2. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
+2. `templates/`의 공통 견본을 복사함(모든 저장소)
+   - `AGENTS.md`, `CLAUDE.md`는 저장소 루트에 복사하고 `AGENTS.md`의 `<...>` 빈칸을 채움
+   - `githooks/commit-msg`는 `.githooks/commit-msg`로 복사함. lefthook을 쓰는 저장소는 playbook 체크리스트의 lefthook 방법을 따름
+   - 이슈 폼은 `.github/ISSUE_TEMPLATE/`에, PR 템플릿과 `CODEOWNERS`는 `.github/`에 복사함
+3. `workflow-templates/`의 호출 파일을 저장소 `.github/workflows/`에 같은 이름으로 복사함
    - 비공개 저장소는 `repo-rule-keeper.yml` 안내대로 `repo-rule-keeper-private.yml`을 부르도록 바꿈
    - `dependabot-approve.yml`은 봇 승인을 쓰는 저장소만 복사함
    - `docs-approve.yml`은 문서 PR 봇 승인을 쓰는 저장소만 복사함
    - `gradle-dependency-submission.yml`은 Gradle 저장소만 복사함. 복사한 뒤 Actions 탭에서 한 번 수동 실행하고, Insights의 Dependency graph에 Maven 패키지가 나타나는지 확인함
    - 커버리지 댓글은 호출 파일이 아니라 테스트 잡의 단계로 넣음: 커버리지 결과 파일을 만든 뒤 `uses: BOAZ-website/.github/.github/actions/coverage-comment@v1`(`with:`에 `file: <결과 파일>`, `app-private-key: ${{ secrets.COVERAGE_BOT_PRIVATE_KEY }}`)를 잡 마지막에 두고 잡 권한에 `pull-requests: write`를 더함
-3. 저장소 룰셋(브랜치 보호 규칙)의 필수 검사에 검사 결과 이름을 넣음. 이름은 PR 대상 브랜치에 따라 다름
+4. 저장소 룰셋(브랜치 보호 규칙)의 필수 검사에 검사 결과 이름을 넣음. 이름은 PR 대상 브랜치에 따라 다름
    - 기본 브랜치: `repo-rule-keeper`
    - 그 밖의 브랜치: `repo-rule-keeper (<대상 브랜치>)`. 예: 기본 브랜치가 `dev`인 저장소의 `main`은 `repo-rule-keeper (main)`. 이 이름은 그 브랜치에 호출 파일이 들어간 뒤부터 기록됨
-4. 아래 "저장소별 적용 현황" 표를 같은 PR에서 고침. 자세한 순서는 playbook `conventions/repos.md`의 새 저장소 체크리스트를 따름
+5. 아래 "저장소별 적용 현황" 표를 같은 PR에서 고침. 자세한 순서는 playbook `conventions/repos.md`의 새 저장소 체크리스트를 따름
 
 ## 필요한 시크릿·앱
 
