@@ -16,7 +16,6 @@ const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연�
 
 // AI 공동 작성자·생성 도구 표기(playbook conventions/ai-usage.md "AI 표기 검사"). 저장소 커밋 훅(templates/githooks/commit-msg)과 같은 기준이며 한쪽을 고치면 다른 쪽도 고침
 // 줄 맨 앞의 표기만 봄. 도구를 언급한 문장, 이름이 같은 사람은 통과
-const AI_FROM = Date.parse('2026-12-27T00:00:00+09:00');
 const AI_TOOL = '((github|google|openai)[ \\t]+)?(claude|anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine|devin)';
 const AI_NAME = `${AI_TOOL}([ \\t-]+((code|ai|agent|assistant|cli|opus|sonnet|haiku|fable)([^a-z<\\n][^<\\n]*)?|[0-9(][^<\\n]*))?[ \\t\\r]*(<|$)`;
 const AI_MARKS = [
@@ -225,18 +224,13 @@ const CHECKS = {
     return { msg, fails, extra: [...prMiss.map(i => `체크하지 않은 PR 항목: ${i}`), ...issueMiss.map(i => `체크하지 않은 이슈 항목: ${i}`)] };
   },
 
-  async mark({ github, context, now = Date.now() }, pr) {
-    const fails = [];
-    // 시행일 전에는 검사하지 않음. Dependabot PR은 본문에 다른 프로젝트의 릴리스 노트가 들어가므로 제외함
-    if (now < AI_FROM || pr.user === DEPENDABOT) return { msg: '', fails };
+  // PR 본문만 검사함. 커밋 메시지는 저장소의 커밋 훅이 막고 여기서는 보지 않음(2026-12-27 PM 결정). 이미 올린 커밋은 고치려면 PR을 다시 만들어야 함
+  async mark(_, pr) {
+    // Dependabot PR은 본문에 다른 프로젝트의 릴리스 노트가 들어가므로 제외함
+    if (pr.user === DEPENDABOT) return { msg: '', fails: [] };
     // 주석과 코드 블록은 규칙을 설명하려고 인용한 것으로 보고 제외함
-    if (hasAiMark(stripComments(pr.body).replace(/```[\s\S]*?```/g, ''))) fails.push('PR 본문에서 AI 표기를 지워 주세요.');
-    // 릴리스 PR(dev → 기본 브랜치가 아닌 대상)은 본문만 봄. 커밋은 dev에 들어갈 때 검사했고, dev의 커밋은 고칠 수 없어 한 번 섞이면 릴리스가 계속 막힘
-    const isRelease = pr.baseRef !== pr.defaultBranch && pr.headRef === 'dev';
-    const commits = isRelease ? [] : await github.paginate(github.rest.pulls.listCommits, { ...context.repo, pull_number: pr.number, per_page: 100 });
-    const bad = commits.filter(c => Date.parse(c.commit.committer.date) >= AI_FROM && c.author?.login !== DEPENDABOT && hasAiMark(c.commit.message));
-    if (bad.length) fails.push(`커밋 ${bad.length}개에 AI 표기가 있습니다(${bad.slice(0, 3).map(c => c.sha.slice(0, 7)).join(', ')}${bad.length > 3 ? ' 등' : ''}). 새 브랜치로 옮겨 다시 올려 주세요(playbook ai-usage.md "AI 표기 검사").`);
-    return { msg: fails.join(' '), fails, extra: bad.map(c => `AI 표기가 있는 커밋: ${c.sha.slice(0, 7)}`) };
+    const fails = hasAiMark(stripComments(pr.body).replace(/```[\s\S]*?```/g, '')) ? ['PR 본문에서 AI 표기를 지워 주세요.'] : [];
+    return { msg: fails.join(' '), fails };
   },
 };
 
