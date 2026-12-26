@@ -5,7 +5,7 @@
 #   예) feat: 로그인 API 구현 (#12)
 #
 # 활성화(클론 후 1회): git config core.hooksPath .githooks
-# 이 견본이 있는 .github 저장소는 git config core.hooksPath templates/githooks
+# 이 견본이 있는 .github 저장소의 .githooks/commit-msg는 이 파일을 실행함
 # macOS / Linux / Windows(Git Bash) 공통으로 동작한다.
 #
 # 훅은 건너뛰지 않는다(--no-verify 금지). 민감 정보 검사와 규칙 검사가 함께 우회되기 때문이다.
