@@ -231,8 +231,9 @@ const CHECKS = {
     if (now < AI_FROM || pr.user === DEPENDABOT) return { msg: '', fails };
     // 주석과 코드 블록은 규칙을 설명하려고 인용한 것으로 보고 제외함
     if (hasAiMark(stripComments(pr.body).replace(/```[\s\S]*?```/g, ''))) fails.push('PR 본문에서 AI 표기를 지워 주세요.');
-    // 이 API는 커밋을 250개까지만 돌려줌. 더 큰 릴리스 PR의 나머지 커밋은 dev에 들어갈 때 이미 검사를 거침
-    const commits = await github.paginate(github.rest.pulls.listCommits, { ...context.repo, pull_number: pr.number, per_page: 100 });
+    // 릴리스 PR(dev → 기본 브랜치가 아닌 대상)은 본문만 봄. 커밋은 dev에 들어갈 때 검사했고, dev의 커밋은 고칠 수 없어 한 번 섞이면 릴리스가 계속 막힘
+    const isRelease = pr.baseRef !== pr.defaultBranch && pr.headRef === 'dev';
+    const commits = isRelease ? [] : await github.paginate(github.rest.pulls.listCommits, { ...context.repo, pull_number: pr.number, per_page: 100 });
     const bad = commits.filter(c => Date.parse(c.commit.committer.date) >= AI_FROM && c.author?.login !== DEPENDABOT && hasAiMark(c.commit.message));
     if (bad.length) fails.push(`커밋 ${bad.length}개에 AI 표기가 있습니다(${bad.slice(0, 3).map(c => c.sha.slice(0, 7)).join(', ')}${bad.length > 3 ? ' 등' : ''}). 새 브랜치로 옮겨 다시 올려 주세요(playbook ai-usage.md "AI 표기 검사").`);
     return { msg: fails.join(' '), fails, extra: bad.map(c => `AI 표기가 있는 커밋: ${c.sha.slice(0, 7)}`) };
