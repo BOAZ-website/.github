@@ -1,5 +1,5 @@
 // repo-rule-keeper PR 검사 코드. .github/workflows/repo-rule-keeper.yml이 job.workflow_sha의 이 파일을 받아 씀
-// 잡 하나가 single()로 PR 정리 → 검사 5개 → 최종 판정을 차례로 실행함. 잡 시작·준비 시간을 한 번만 씀(#213, #224)
+// 잡 하나가 single()로 PR 정리 → 검사 6개 → 최종 판정을 차례로 실행함. 잡 시작·준비 시간을 한 번만 씀(#213, #224)
 // 공개 저장소(RRK_RULE_STATUS=true)는 규칙별 결과를 커밋 상태 "<최종 상태 이름> / <검사 이름>"으로도 기록해 PR 체크 목록에 규칙마다 한 줄씩 보임. 필수 검사는 최종 상태 하나뿐임
 'use strict';
 
@@ -12,7 +12,19 @@ const stripComments = s => (s || '').replace(/<!--[\s\S]*?-->/g, '');
 const DEPENDABOT = 'dependabot[bot]';
 // user는 작성자 계정 이름. 검사 입력(pr.user)과 GitHub API 원본(x.user.login) 모두 이 함수로 판정함
 const closesOf = (user, body) => user === DEPENDABOT ? [] : [...stripComments(body).matchAll(CLOSES)];
-const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연결', people: '담당자·리뷰어', checklist: '체크리스트' };
+const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연결', people: '담당자·리뷰어', checklist: '체크리스트', mark: 'AI 표기' };
+
+// AI 공동 작성자·생성 도구 표기(playbook conventions/ai-usage.md "AI 표기 검사"). 저장소 커밋 훅(templates/githooks/commit-msg)과 같은 기준이며 한쪽을 고치면 다른 쪽도 고침
+// 줄 맨 앞의 표기만 봄. 도구를 언급한 문장, 이름이 같은 사람은 통과
+const AI_FROM = Date.parse('2027-01-04T00:00:00+09:00');
+const AI_TOOL = '((github|google|openai)[ \\t]+)?(claude|anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine|devin)';
+const AI_NAME = `${AI_TOOL}([ \\t-]+((code|ai|agent|assistant|cli|opus|sonnet|haiku|fable)([^a-z<\\n][^<\\n]*)?|[0-9(][^<\\n]*))?[ \\t\\r]*(<|$)`;
+const AI_MARKS = [
+  new RegExp(`^Co-Authored-By:([ \\t]*${AI_NAME}|.*(\\[bot\\]|<noreply@anthropic\\.com>|<cursoragent@cursor\\.com>))`, 'im'),
+  new RegExp(`^(🤖[ \\t]*)?(generated|created|written|assisted)[ \\t]+(with|by)[ \\t]+\\[?${AI_TOOL}([^a-z]|$)`, 'im'),
+  /^Claude-Session:/im,
+];
+const hasAiMark = s => AI_MARKS.some(re => re.test(s || ''));
 
 // 판정에 쓰는 입력만 모은 지문. updated_at은 봇 댓글·라벨처럼 재검사를 부르지 않는 변경에도 바뀌어 pending이 남으므로 쓰지 않음
 async function fpOf({ github, context }, x) {
@@ -101,7 +113,7 @@ async function prep(d, inputPr, set) {
   }));
 }
 
-// 검사 5개. 각각 { msg: 커밋 상태에 쓰는 실패 문구(통과면 ''), fails: 요약 목록, extra: 요약 추가 목록 }을 돌려줌
+// 검사 6개. 각각 { msg: 커밋 상태에 쓰는 실패 문구(통과면 ''), fails: 요약 목록, extra: 요약 추가 목록 }을 돌려줌
 const CHECKS = {
   async title(d, pr) {
     const fails = [];
@@ -212,6 +224,19 @@ const CHECKS = {
     const msg = fails.length ? fails.join(' ') + ' 모두 체크하고, 못 한 항목은 뒤에 "→ 후속 #번호(사유: …)"를 적어 주세요.' : '';
     return { msg, fails, extra: [...prMiss.map(i => `체크하지 않은 PR 항목: ${i}`), ...issueMiss.map(i => `체크하지 않은 이슈 항목: ${i}`)] };
   },
+
+  async mark({ github, context, now = Date.now() }, pr) {
+    const fails = [];
+    // 시행일 전에는 검사하지 않음. Dependabot PR은 본문에 다른 프로젝트의 릴리스 노트가 들어가므로 제외함
+    if (now < AI_FROM || pr.user === DEPENDABOT) return { msg: '', fails };
+    // 주석과 코드 블록은 규칙을 설명하려고 인용한 것으로 보고 제외함
+    if (hasAiMark(stripComments(pr.body).replace(/```[\s\S]*?```/g, ''))) fails.push('PR 본문에서 AI 표기를 지워 주세요.');
+    // 이 API는 커밋을 250개까지만 돌려줌. 더 큰 릴리스 PR의 나머지 커밋은 dev에 들어갈 때 이미 검사를 거침
+    const commits = await github.paginate(github.rest.pulls.listCommits, { ...context.repo, pull_number: pr.number, per_page: 100 });
+    const bad = commits.filter(c => Date.parse(c.commit.committer.date) >= AI_FROM && c.author?.login !== DEPENDABOT && hasAiMark(c.commit.message));
+    if (bad.length) fails.push(`커밋 ${bad.length}개에 AI 표기가 있습니다(${bad.slice(0, 3).map(c => c.sha.slice(0, 7)).join(', ')}${bad.length > 3 ? ' 등' : ''}). 새 브랜치로 옮겨 다시 올려 주세요(playbook ai-usage.md "AI 표기 검사").`);
+    return { msg: fails.join(' '), fails, extra: bad.map(c => `AI 표기가 있는 커밋: ${c.sha.slice(0, 7)}`) };
+  },
 };
 
 // 검사 하나를 돌리고 요약을 쓴 뒤 실패 문구를 돌려줌
@@ -299,7 +324,7 @@ async function verdict(d, { pr, sha: prepSha, number, ctx, results }) {
   return fails;
 }
 
-// 잡 하나에서 PR 정리 → 검사 5개 → 최종 판정을 차례로 실행함
+// 잡 하나에서 PR 정리 → 검사 6개 → 최종 판정을 차례로 실행함
 async function single(d) {
   const out = {};
   try { await prep(d, process.env.RRK_PR, (k, v) => { out[k] = v; }); }

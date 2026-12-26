@@ -10,7 +10,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 
 | 경로 | 내용 |
 |---|---|
-| `.github/workflows/repo-rule-keeper.yml` | PR 규칙 검사 재사용 워크플로(공개 저장소용). 제목, 대상 브랜치, 이슈 연결, 담당자·리뷰어, 체크리스트를 검사함 |
+| `.github/workflows/repo-rule-keeper.yml` | PR 규칙 검사 재사용 워크플로(공개 저장소용). 제목, 대상 브랜치, 이슈 연결, 담당자·리뷰어, 체크리스트, AI 표기를 검사함 |
 | `.github/workflows/repo-rule-keeper-private.yml` | 같은 검사의 비공개 저장소용. 규칙별 상태 없이 한 줄로 표시함 |
 | `.github/workflows/repo-rule-keeper-issue.yml` | 이슈 정리(담당자, 작업 종류 라벨), 필수 값 알림, 댓글로 PR 재검사 |
 | `.github/workflows/repo-rule-keeper-run.yml`, `repo-rule-keeper-issue-run.yml` | 이 저장소 자신의 PR·이슈 검사 호출 파일(위 원본을 `@v1`이 아닌 로컬 경로로 부름) |

@@ -1,4 +1,4 @@
-// repo-rule-keeper 검사 코드의 Dependabot 예외 확인. 실행: node .github/scripts/repo-rule-keeper.test.js
+// repo-rule-keeper 검사 코드의 Dependabot 예외와 AI 표기 검사 확인. 실행: node .github/scripts/repo-rule-keeper.test.js
 'use strict';
 const assert = require('assert');
 const { CHECKS, fpOf } = require('./repo-rule-keeper.js');
@@ -67,6 +67,29 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   assert.deepStrictEqual((await t('[Chore] 설정 정리')).fails, []);
   assert.ok((await t('[Dep] Bump vite')).fails.length > 0);
   assert.ok((await t('[Deps]')).fails.length > 0);
+
+  // AI 표기: 시행일(2027-01-04 KST) 이후 커밋과 PR 본문만 검사
+  const AFTER = '2027-01-03T15:00:00Z', BEFORE = '2027-01-03T14:59:59Z', AI = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+  const c = (message, date = AFTER, login = 'someone') => ({ sha: 'abcdef1234', author: { login }, commit: { message, committer: { date } } });
+  const mark = async (body, commits = [], { user = 'someone', now = AFTER } = {}) => (await CHECKS.mark({ now: Date.parse(now),
+    context: { repo: { owner: 'BOAZ-website', repo: 'sample' } }, github: { paginate: async () => commits, rest: { pulls: {} } } }, { number: 7, user, body })).fails.length;
+  // 실패: 본문·커밋(병합·되돌리기 포함)의 표기. 본문과 커밋을 따로 셈
+  assert.strictEqual(await mark('설명\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)'), 1);
+  for (const m of [AI, 'Co-authored-by: Cursor <cursoragent@cursor.com>', 'Co-authored-by: x[bot] <x@example.com>', 'Generated with Codex', 'Claude-Session: x']) {
+    assert.strictEqual(await mark('본문', [c(`feat: x (#1)\n\n${m}`)]), 1, m);
+  }
+  assert.strictEqual(await mark(AI, [c(`Merge branch 'dev'\n\n${AI}`), c(`Revert "x"\n\n${AI}`)]), 2);
+  // 통과: 사람 공동 작성자, 문장 안 언급, 인용(문장·코드 블록·주석)
+  for (const m of ['Co-Authored-By: 홍길동 <a@example.com>', 'Co-Authored-By: Devin Smith <d@example.com>', 'Co-Authored-By: Ivan Kirov <alice@openai.com>', '🤖 아이콘을 추가함', 'Claude로 만든 문서를 정리함', `\`${AI}\`는 넣지 않음`]) {
+    assert.strictEqual(await mark(m, [c(`feat: x (#1)\n\n${m}`)]), 0, m);
+  }
+  assert.strictEqual(await mark(`예시\n\`\`\`\n${AI}\n\`\`\`\n<!--\n${AI}\n-->`), 0);
+  assert.strictEqual(await mark(null), 0);
+  // 시행일 전 커밋이 섞인 릴리스 PR은 통과, 시행일 전에는 본문도 검사하지 않음, Dependabot PR·커밋은 제외
+  assert.strictEqual(await mark('본문', [c(AI, BEFORE), c('feat: x (#1)')]), 0);
+  assert.strictEqual(await mark(AI, [c(AI)], { now: BEFORE }), 0);
+  assert.strictEqual(await mark(AI, [c(AI)], { user: DB }), 0);
+  assert.strictEqual(await mark('본문', [c(AI, AFTER, DB)]), 0);
 
   console.log('repo-rule-keeper 검사 통과');
 })().catch(e => { console.error(e); process.exit(1); });
