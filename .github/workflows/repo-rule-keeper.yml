@@ -3,7 +3,7 @@
 # 호출 파일 견본: workflow-templates/repo-rule-keeper.yml (저장소 .github/workflows/에 같은 이름으로 복사)
 # 규칙: conventions/issue-pr.md, conventions/git.md
 #
-# "규칙 검사" 잡 하나가 PR 정리 → 검사 5개 → 최종 판정을 차례로 실행함(#213, #224). 최종 판정이 커밋 상태 repo-rule-keeper(룰셋 필수 검사)를 기록함
+# "규칙 검사" 잡 하나가 PR 정리 → 검사 6개 → 최종 판정을 차례로 실행함(#213, #224). 최종 판정이 커밋 상태 repo-rule-keeper(룰셋 필수 검사)를 기록함
 # 공개 저장소는 규칙별 결과를 커밋 상태 "repo-rule-keeper / <검사 이름>"으로도 기록해 PR 체크 목록에 규칙마다 한 줄씩 보임(RRK_RULE_STATUS). 표시용이며 필수 검사가 아님
 # 비공개 저장소 호출 파일은 repo-rule-keeper-private.yml을 부름(규칙별 상태 없이 "규칙 검사" 한 줄, #218). 이 파일도 비공개 저장소에서는 규칙별 상태를 쓰지 않음(이슈 댓글 재검사 경로)
 # 단계는 repo-rule-keeper-private.yml과 같고 RRK_RULE_STATUS만 다름. 한쪽을 고치면 다른 쪽도 같이 고침
