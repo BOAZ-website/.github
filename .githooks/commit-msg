@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# 다른 저장소에 복사하는 견본 훅을 이 저장소에서도 그대로 실행함. 규칙은 견본에서만 고침
+# 활성화(클론 후 1회): git config core.hooksPath .githooks
+exec bash "$(dirname "$0")/../templates/githooks/commit-msg" "$@"

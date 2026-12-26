@@ -87,5 +87,6 @@
 이 저장소에만 있는 규칙이다. 공통 규칙은 위 "작업별로 먼저 읽을 playbook 문서"를 따른다.
 
 - 기본 브랜치: `<dev 또는 main>`
-- 커밋: `type: 설명 (#이슈번호)`(소문자 type 11종), 훅 활성화(`git config core.hooksPath .githooks` 또는 패키지 설치 시 lefthook)
+- 커밋: `type: 설명 (#이슈번호)`(소문자 type 11종), 훅 있음(<`commit-msg` 또는 lefthook `commit-msg`>)
+- 커밋 훅(lefthook을 쓰면 이 줄을 지운다. 패키지를 설치할 때 켜진다): 클론한 뒤 `git config core.hooksPath .githooks`를 한 번 실행해 켠다. AI 도구는 커밋하기 전에 `git config core.hooksPath`가 `.githooks`인지 확인하고, 아니면 이 명령을 실행한다. 훅은 건너뛰지 않는다.
 - PR 저장소별 확인: `<이 저장소 PR 템플릿의 저장소별 확인 항목>`
