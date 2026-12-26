@@ -68,8 +68,8 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   assert.ok((await t('[Dep] Bump vite')).fails.length > 0);
   assert.ok((await t('[Deps]')).fails.length > 0);
 
-  // AI 표기: 시행일(2027-01-04 KST) 이후 커밋과 PR 본문만 검사
-  const AFTER = '2027-01-03T15:00:00Z', BEFORE = '2027-01-03T14:59:59Z', AI = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+  // AI 표기: 시행일(2026-12-27 KST) 이후 커밋과 PR 본문만 검사
+  const AFTER = '2026-12-26T15:00:00Z', BEFORE = '2026-12-26T14:59:59Z', AI = 'Co-Authored-By: Claude <noreply@anthropic.com>';
   const c = (message, date = AFTER, login = 'someone') => ({ sha: 'abcdef1234', author: { login }, commit: { message, committer: { date } } });
   const mark = async (body, commits = [], { user = 'someone', now = AFTER, baseRef = 'dev', headRef = 'feat/1-x' } = {}) => {
     const listCommits = () => {};

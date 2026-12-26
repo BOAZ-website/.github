@@ -16,7 +16,7 @@ const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연�
 
 // AI 공동 작성자·생성 도구 표기(playbook conventions/ai-usage.md "AI 표기 검사"). 저장소 커밋 훅(templates/githooks/commit-msg)과 같은 기준이며 한쪽을 고치면 다른 쪽도 고침
 // 줄 맨 앞의 표기만 봄. 도구를 언급한 문장, 이름이 같은 사람은 통과
-const AI_FROM = Date.parse('2027-01-04T00:00:00+09:00');
+const AI_FROM = Date.parse('2026-12-27T00:00:00+09:00');
 const AI_TOOL = '((github|google|openai)[ \\t]+)?(claude|anthropic|openai|codex|chatgpt|copilot|cursor|gemini|antigravity|windsurf|kiro|aider|codeium|tabnine|devin)';
 const AI_NAME = `${AI_TOOL}([ \\t-]+((code|ai|agent|assistant|cli|opus|sonnet|haiku|fable)([^a-z<\\n][^<\\n]*)?|[0-9(][^<\\n]*))?[ \\t\\r]*(<|$)`;
 const AI_MARKS = [
