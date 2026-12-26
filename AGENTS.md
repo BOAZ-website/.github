@@ -49,18 +49,18 @@
 - 확인 없이 한 리뷰는 playbook 기준을 확인하지 못했음을 결과에 밝히고, playbook 규칙 위반 여부는 단정하지 않는다. 결과를 댓글로 올리거나 파일을 고치려면 먼저 위 확인 기준을 만족해야 한다.
 <!-- playbook-block:end -->
 
-<!-- playbook-block:start 2026-12-27b -->
+<!-- playbook-block:start 2026-11-29e -->
 ## 작업별로 먼저 읽을 playbook 문서
 
-공통 규칙은 아래 문서에만 두고 이 파일에 복사하지 않는다. 작업을 시작하기 전에 해당 문서와 아래 저장소 고유 규칙을 함께 읽는다.
+공통 규칙은 아래 문서에만 있고 이 파일에 복사하지 않는다. 이 저장소 고유 규칙은 아래 "협업 규칙" 절에만 둔다. 해당 작업을 하기 전에 표의 문서와 "협업 규칙" 절을 함께 읽고 따른다.
 
 | 작업 | 먼저 읽을 곳(`../engineering-playbook/` 기준) |
 |---|---|
-| 이슈 만들기 | `conventions/issue-pr.md`("이슈", "분류 방식", "분류 기준"). 이슈는 `tools/new-issue.sh`로 만든다 |
-| 브랜치·커밋 | `conventions/git.md`, 저장소별 값은 `conventions/repos.md` |
-| PR 올리기·머지 | `conventions/issue-pr.md`("PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료") |
+| 이슈 만들기 | `conventions/issue-pr.md` "이슈", "분류 방식", "분류 기준". 이슈는 `gh issue create`가 아니라 `tools/new-issue.sh`로 만든다 |
+| 브랜치·커밋 | `conventions/git.md`, 이 저장소 값은 `conventions/repos.md`의 이 저장소 행 |
+| PR 올리기·머지 | `conventions/issue-pr.md` "PR 제목과 이슈 연결", "PR", "체크리스트 완료와 머지·종료" |
 | 리뷰 | `conventions/code-review.md` |
-| 문서 작성·문체 | `conventions/doc-writing.md`, `conventions/doc-style.md` |
+| 문서 작성(README, 주석, 이슈·PR 본문 포함) | `conventions/doc-writing.md` |
 | AI 도구 사용 | `conventions/ai-usage.md` |
 
 - 이 저장소의 Project 기본값: 없음(판정 표로 판정. 워크플로·운영은 `SRE & 장애 대응`, 팀 공통 규칙·템플릿은 `Product Management`)
