@@ -15,7 +15,7 @@ knowledge_base:
       - files: 'BOAZ-website/engineering-playbook:conventions/ai-usage.md'
         applyTo: '**'
       - files: 'BOAZ-website/engineering-playbook:conventions/doc-writing.md'
-        applyTo: '**/*.md'
+        applyTo: '**'
       - files: 'BOAZ-website/engineering-playbook:conventions/doc-style.md'
         applyTo: '**/*.md'
       - files: 'BOAZ-website/engineering-playbook:process/repo-rule-keeper.md'
