@@ -9,7 +9,7 @@ const path = require('path');
 const BOT = 'ganadi-harnessbot[bot]';
 const BRANCH = 'chore/harness-sync';
 const COMMIT = 'chore: 하네스 파일을 견본에 맞춤';
-const TITLE = '[Chore] 하네스 파일을 견본에 맞춤';
+const TITLE = '[Chore] 하네스 파일이 견본과 맞지 않아 수정 필요';
 
 const PREFIX = '- 이 저장소의 Project 기본값:';
 // 공통 블록이 없는 저장소에 블록을 넣을 때 쓰는 기본값
@@ -92,11 +92,11 @@ function plan(repo, tree, agents, templates) {
       return;
     }
     changes.push({ path: file, mode, content });
-    if (!entries.has(file) && PLACEHOLDER.test(content)) notes.push(`${file}의 저장소별 자리 표시를 채워야 함`);
+    if (!entries.has(file) && PLACEHOLDER.test(content)) notes.push(`${file}의 저장소별 자리 표시를 채워 주세요.`);
   };
 
   if (!entries.has('AGENTS.md')) problems.push('AGENTS.md가 없음');
-  else if (repo === 'engineering-playbook') notes.push('이 저장소의 AGENTS.md 공통 블록은 비교하지 않음');
+  else if (repo === 'engineering-playbook') notes.push('이 저장소의 AGENTS.md 공통 블록은 비교하지 않습니다.');
   else if (entries.get('AGENTS.md').mode !== '100644' || agents === null) problems.push('AGENTS.md가 일반 파일(100644)이 아님');
   else {
     const { content, problem } = syncAgents(repo, agents, templates.blocks);
@@ -143,11 +143,15 @@ function bodyOf(repo, { changes, notes }, hash) {
   const owned = changes.map((c) => c.path).filter((p) => p === '.github/CODEOWNERS' || p.startsWith('.github/workflows/') || (repo === '.github' && p === '.github/PULL_REQUEST_TEMPLATE.md'));
   const list = (items) => items.map((i) => `- ${i}`).join('\n');
   return [
-    '하네스 파일을 견본에 맞춤.',
+    [
+      '> **이 PR이 올라온 이유**',
+      '> 이 저장소의 하네스 파일(AI 지침, 커밋 훅, PR 템플릿 등)이 조직 공통 견본과 다르거나 빠져 있어서, `ganadi-harnessbot`이 견본대로 고친 PR을 자동으로 올렸습니다.',
+      '> 견본은 조직 [`.github` 저장소](https://github.com/BOAZ-website/.github)에 있습니다.',
+    ].join('\n'),
     `## 바뀐 파일\n\n${list(changes.map((c) => `\`${c.path}\``))}`,
     `## 처리 방법\n\n${list([
-      '처리할 사람이 자신을 Assignee로 지정하고, 내용과 필수 검사를 확인한 뒤 머지함',
-      '이 브랜치에는 커밋하지 않음. 고칠 내용이 있으면 견본을 고침',
+      '처리하실 분이 자신을 Assignee로 지정하고, 내용과 필수 검사를 확인한 뒤 머지해 주세요.',
+      '이 브랜치에는 커밋하지 말아 주세요. 고칠 내용이 있으면 견본을 고쳐 주세요.',
       '규칙: engineering-playbook [결정 0048](https://github.com/BOAZ-website/engineering-playbook/blob/main/decisions/0048-harness-sync-bot.md), `conventions/code-review.md` "하네스 동기화 PR"',
       ...(owned.length ? [`코드 소유자 승인이 필요한 파일: ${owned.map((p) => `\`${p}\``).join(', ')}`] : []),
     ])}`,
@@ -210,7 +214,7 @@ async function write({ github, owner, repo }, info, r) {
   if (r.action === 'body') return github.rest.pulls.update({ ...at, pull_number: r.pr.number, body: r.body });
   if (r.action === 'close') {
     // 해시를 남기면 사람이 닫은 PR로 보고 다시 만들지 않으므로 본문을 바꿈
-    await github.rest.pulls.update({ ...at, pull_number: r.pr.number, state: 'closed', body: '바꿀 것이 없어 봇이 닫음.' });
+    await github.rest.pulls.update({ ...at, pull_number: r.pr.number, state: 'closed', body: '바꿀 것이 없어 봇이 닫았습니다.' });
     return github.rest.git.deleteRef({ ...at, ref });
   }
   if (r.action === 'create' && r.head) await github.rest.git.deleteRef({ ...at, ref });
