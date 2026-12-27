@@ -1,0 +1,22 @@
+language: 'ko-KR'
+reviews:
+  profile: 'chill'
+  request_changes_workflow: false
+  review_details: true # 리뷰마다 실제로 읽은 지침 목록을 보여 줌
+  poem: false
+  auto_review:
+    enabled: true
+    drafts: false
+knowledge_base:
+  # AGENTS.md는 기본으로 읽음. playbook 규칙은 위치만 적어서는 읽지 않으므로 직접 지정함(playbook 기본 브랜치에서 읽음)
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: 'BOAZ-website/engineering-playbook:conventions/ai-usage.md'
+        applyTo: '**'
+      - files: 'BOAZ-website/engineering-playbook:conventions/doc-writing.md'
+        applyTo: '**/*.md'
+      - files: 'BOAZ-website/engineering-playbook:conventions/doc-style.md'
+        applyTo: '**/*.md'
+      - files: 'BOAZ-website/engineering-playbook:process/repo-rule-keeper.md'
+        applyTo: '**'
