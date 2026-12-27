@@ -97,7 +97,10 @@ async function prep(d, inputPr, set) {
   for (const l of have.filter(x => Object.values(LABELS).includes(x) && x !== want)) {
     await github.rest.issues.removeLabel({ owner, repo, issue_number: n, name: l }).catch(() => {});
   }
-  if (want && !have.includes(want)) await github.rest.issues.addLabels({ owner, repo, issue_number: n, labels: [want] });
+  // 하네스 동기화 PR은 일반 Chore PR과 구별되도록 라벨을 하나 더 붙임
+  const harness = isHarnessSync({ user: first.user.login, headRef: first.head.ref }) && '🧩 HARNESS';
+  const add = [want, harness].filter(x => x && !have.includes(x));
+  if (add.length) await github.rest.issues.addLabels({ owner, repo, issue_number: n, labels: add });
 
   // Assignee: 비어 있으면 PR 작성자를 지정
   if (first.assignees.length < 1 && first.user.type !== 'Bot') {

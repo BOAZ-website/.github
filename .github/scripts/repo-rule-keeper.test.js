@@ -92,21 +92,34 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   assert.strictEqual(await mark(AI, DB), 0);
 
   // 전체 실행: 본문에 AI 표기가 있으면 최종 상태가 실패, 커밋에만 있으면 성공
-  const run = async (message, body = '') => {
+  const added = [];
+  const run = async (message, body = '', over = {}) => {
     const states = {}, f = Object.fromEntries(['listReviews', 'listCommits', 'list', 'listCommitStatusesForRef', 'listEventsForTimeline'].map(k => [k, () => {}]));
     const summary = { addHeading: () => summary, addList: () => summary, write: async () => {} };
     const data = { ...raw('someone', `Closes #2\n\n${body}`), state: 'open', title: '[Feat] x', labels: [{ name: '⭐️ FEAT' }], assignees: [{ login: 'someone' }], requested_reviewers: [{ login: 'r' }],
-      head: { sha: 'abc', ref: 'feat/2-x' }, base: { ref: 'dev', repo: { default_branch: 'dev' } } };
+      head: { sha: 'abc', ref: 'feat/2-x' }, base: { ref: 'dev', repo: { default_branch: 'dev' } }, ...over };
     await single({ context: { repo: { owner: 'BOAZ-website', repo: 'sample' }, payload: { pull_request: { number: 7 } }, serverUrl: 'https://github.com', runId: 1 },
       core: { summary, notice() {}, warning() {}, error() {}, setOutput() {}, setFailed() {} },
       github: { paginate: async fn => fn === f.listCommits ? [{ sha: 'abcdef1234', author: { login: 'someone' }, commit: { message, committer: { date: '2026-12-27T00:00:00Z' } } }] : [], rest: {
-        pulls: { ...f, get: async () => ({ data }) }, issues: { ...f, get: async () => ({ data: { body: '- [x] 끝냄' } }) },
+        pulls: { ...f, get: async () => ({ data }) }, issues: { ...f, get: async () => ({ data: { body: '- [x] 끝냄' } }), addLabels: async a => { added.push(...a.labels); } },
         repos: { ...f, createCommitStatus: async s => { states[s.context] = s.state; } } } } });
     return states['repo-rule-keeper'];
   };
   assert.strictEqual(await run('feat: x (#2)'), 'success');
   assert.strictEqual(await run(`feat: x (#2)\n\n${AI}`), 'success');
   assert.strictEqual(await run('feat: x (#2)', AI), 'failure');
+  assert.deepStrictEqual(added, []);
+
+  // 하네스 동기화 PR에만 라벨을 하나 더 붙임. 이미 있으면 다시 붙이지 않음
+  const labelsOf = async (login, ref, labels = []) => {
+    added.length = 0;
+    await run('chore: x', '', { user: { login }, title: '[Chore] x', head: { sha: 'abc', ref }, labels: labels.map(name => ({ name })) });
+    return [...added];
+  };
+  assert.deepStrictEqual(await labelsOf(HB, sync.headRef), ['🧹 CHORE', '🧩 HARNESS']);
+  assert.deepStrictEqual(await labelsOf(HB, sync.headRef, ['🧹 CHORE', '🧩 HARNESS']), []);
+  assert.deepStrictEqual(await labelsOf('someone', sync.headRef), ['🧹 CHORE']);
+  assert.deepStrictEqual(await labelsOf(HB, 'chore/other'), ['🧹 CHORE']);
 
   console.log('repo-rule-keeper 검사 통과');
 })().catch(e => { console.error(e); process.exit(1); });
