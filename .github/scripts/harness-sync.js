@@ -9,7 +9,7 @@ const path = require('path');
 const BOT = 'ganadi-harnessbot[bot]';
 const BRANCH = 'chore/harness-sync';
 const COMMIT = 'chore: 하네스 파일을 견본에 맞춤';
-const TITLE = '[Chore] 하네스 파일이 견본과 맞지 않아 수정';
+const TITLE = '[Chore] 하네스 파일이 견본과 맞지 않아 수정 필요';
 
 const PREFIX = '- 이 저장소의 Project 기본값:';
 // 공통 블록이 없는 저장소에 블록을 넣을 때 쓰는 기본값
