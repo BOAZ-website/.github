@@ -146,7 +146,7 @@ function bodyOf(repo, { changes, notes }, hash) {
     [
       '> **이 PR이 올라온 이유**',
       '> 이 저장소의 하네스 파일(AI 지침, 커밋 훅, PR 템플릿 등)이 조직 공통 견본과 다르거나 빠져 있어서, `ganadi-harnessbot`이 견본대로 고친 PR을 자동으로 올렸습니다.',
-      '> 견본은 조직 [`.github` 저장소](https://github.com/BOAZ-website/.github/tree/main/templates)에 있습니다.',
+      '> 견본은 조직 [`.github` 저장소](https://github.com/BOAZ-website/.github)에 있습니다.',
     ].join('\n'),
     `## 바뀐 파일\n\n${list(changes.map((c) => `\`${c.path}\``))}`,
     `## 처리 방법\n\n${list([
