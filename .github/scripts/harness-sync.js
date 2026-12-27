@@ -143,7 +143,11 @@ function bodyOf(repo, { changes, notes }, hash) {
   const owned = changes.map((c) => c.path).filter((p) => p === '.github/CODEOWNERS' || p.startsWith('.github/workflows/') || (repo === '.github' && p === '.github/PULL_REQUEST_TEMPLATE.md'));
   const list = (items) => items.map((i) => `- ${i}`).join('\n');
   return [
-    '하네스 파일을 견본에 맞춤.',
+    [
+      '> **이 PR이 올라온 이유**',
+      '> 이 저장소의 하네스 파일(AI 지침, 커밋 훅, PR 템플릿 등)이 조직 공통 견본과 다르거나 빠져 있어, `ganadi-harnessbot`이 견본대로 고친 PR을 자동으로 올렸음.',
+      '> 견본은 조직 [`.github` 저장소](https://github.com/BOAZ-website/.github/tree/main/templates)에 있음.',
+    ].join('\n'),
     `## 바뀐 파일\n\n${list(changes.map((c) => `\`${c.path}\``))}`,
     `## 처리 방법\n\n${list([
       '처리할 사람이 자신을 Assignee로 지정하고, 내용과 필수 검사를 확인한 뒤 머지함',

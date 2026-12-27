@@ -173,6 +173,7 @@ async function testFlow() {
   assert.deepStrictEqual(arg(s, 'createCommit'), { owner: 'BOAZ-website', repo: 'sample', message: 'chore: 하네스 파일을 견본에 맞춤', tree: 'createTree-sha', parents: ['b1'] });
   const { title, head, base, body } = arg(s, 'create');
   assert.deepStrictEqual([title, head, base], ['[Chore] 하네스 파일을 견본에 맞춤', BRANCH, 'dev']);
+  assert.ok(body.startsWith('> **이 PR이 올라온 이유**\n> ') && body.includes('자동으로 올렸음'));
   assert.ok(/<!-- harness-sync:[0-9a-f]{64} -->$/.test(body));
   assert.ok(body.includes('- `AGENTS.md`\n- `CLAUDE.md`') && body.includes('decisions/0048') && body.includes('Assignee'));
   assert.ok(!/- \[[ x]\]|closes|코드 소유자/i.test(body));
