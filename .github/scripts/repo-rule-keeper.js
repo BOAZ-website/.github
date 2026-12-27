@@ -10,6 +10,8 @@ const stripComments = s => (s || '').replace(/<!--[\s\S]*?-->/g, '');
 // Dependabot PR은 연결할 이슈가 없고, 본문의 패키지 릴리스 노트에 든 "fixes #123"이 이 저장소 이슈로 읽힐 수 있어 Closes를 읽지 않음
 // 작성자 계정으로 판정함. [bot]으로 끝나는 계정 이름은 사람이 만들 수 없음(브랜치 이름은 누구나 만들 수 있어 쓰지 않음)
 const DEPENDABOT = 'dependabot[bot]';
+// 하네스 동기화 PR(playbook 결정 0048): 이슈 연결만 면제함. 담당자·리뷰어 등 나머지 검사는 그대로 적용함
+const isHarnessSync = pr => pr.user === 'ganadi-harnessbot[bot]' && pr.headRef === 'chore/harness-sync';
 // user는 작성자 계정 이름. 검사 입력(pr.user)과 GitHub API 원본(x.user.login) 모두 이 함수로 판정함
 const closesOf = (user, body) => user === DEPENDABOT ? [] : [...stripComments(body).matchAll(CLOSES)];
 const NAMES = { title: '제목', base: '대상 브랜치', closes: '이슈 연결', people: '담당자·리뷰어', checklist: '체크리스트', mark: 'AI 표기' };
@@ -156,8 +158,8 @@ const CHECKS = {
 
   async closes({ github, context }, pr) {
     const closes = closesOf(pr.user, pr.body);
-    // 면제는 제목이 아니라 브랜치로 판정: 기본 브랜치가 아닌 대상, 또는 소스가 dev(릴리스)·hotfix/*(대상 브랜치 검사와 같은 기준). Dependabot PR도 면제
-    const exempt = pr.baseRef !== pr.defaultBranch || pr.headRef === 'dev' || /^hotfix\//i.test(pr.headRef) || pr.user === DEPENDABOT;
+    // 면제는 제목이 아니라 브랜치로 판정: 기본 브랜치가 아닌 대상, 또는 소스가 dev(릴리스)·hotfix/*(대상 브랜치 검사와 같은 기준). Dependabot PR과 하네스 동기화 PR도 면제
+    const exempt = pr.baseRef !== pr.defaultBranch || pr.headRef === 'dev' || /^hotfix\//i.test(pr.headRef) || pr.user === DEPENDABOT || isHarnessSync(pr);
     const fails = [];
     if (exempt ? closes.length > 1 : closes.length !== 1) {
       fails.push(exempt ? `Closes 이슈는 1개까지만 적어 주세요(지금 ${closes.length}개).` : closes.length ? `Closes 이슈를 1개만 적어 주세요(지금 ${closes.length}개).` : '본문에 Closes #이슈번호를 1개 적어 주세요.');
