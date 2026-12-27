@@ -1,4 +1,4 @@
-// repo-rule-keeper 검사 코드의 Dependabot 예외와 AI 표기 검사 확인. 실행: node .github/scripts/repo-rule-keeper.test.js
+// repo-rule-keeper 검사 코드의 Dependabot·하네스 동기화 PR 예외와 AI 표기 검사 확인. 실행: node .github/scripts/repo-rule-keeper.test.js
 'use strict';
 const assert = require('assert');
 const { CHECKS, fpOf, single } = require('./repo-rule-keeper.js');
@@ -35,6 +35,15 @@ const TWO = 'fixes #9999 and closes #1';        // 참조 2개
   for (const body of [ONE, TWO]) assert.deepStrictEqual((await CHECKS.closes(mock().d, pr(DB, body))).fails, []);
   assert.ok((await CHECKS.closes(mock().d, pr('someone', '본문'))).fails.length > 0);
   assert.ok((await CHECKS.closes(mock().d, pr('github-actions[bot]', '본문'))).fails.length > 0);
+
+  // 하네스 동기화 PR: 봇 계정과 브랜치가 모두 맞을 때만 이슈 연결을 면제함. 담당자와 리뷰어는 그대로 필요함
+  const HB = 'ganadi-harnessbot[bot]', sync = { headRef: 'chore/harness-sync' };
+  assert.deepStrictEqual((await CHECKS.closes(mock().d, { ...pr(HB, '본문'), ...sync })).fails, []);
+  assert.ok((await CHECKS.closes(mock().d, pr(HB, '본문'))).fails.length > 0);
+  assert.ok((await CHECKS.closes(mock().d, { ...pr('someone', '본문'), ...sync })).fails.length > 0);
+  const noReviewer = mock();
+  noReviewer.d.github.rest.pulls.get = async () => ({ data: { user: { login: HB }, requested_reviewers: [], requested_teams: [] } });
+  assert.strictEqual((await CHECKS.people(noReviewer.d, { number: 7, user: HB, assignees: [], ...sync })).fails.length, 2);
 
   // 체크리스트: 같은 본문(참조 1개)으로 Dependabot은 이슈를 조회하지 않고 통과, 사람은 #1의 미완료 항목으로 실패
   let m = mock();
