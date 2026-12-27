@@ -83,6 +83,7 @@ BOAZ 서비스운영팀의 모든 Repo가 함께 쓰는 GitHub 설정 저장소.
 - `ganadi-harnessbot`이 `chore/harness-sync`에서 기본 브랜치로 올린 PR의 바뀐 파일이 `AGENTS.md`, `CLAUDE.md`, `.githooks/commit-msg`, `.github/PULL_REQUEST_TEMPLATE.md`뿐이고 견본대로 고친 결과와 정확히 같으면 승인함
 - 기본 브랜치보다 뒤처졌거나 봇이 만들지 않은 커밋(작성자 위조 포함)이 있으면 승인하지 않음. 뒤처진 PR은 Update branch를 누르지 않고 동기화를 다시 실행함
 - PR을 만드는 코드는 `.github/scripts/harness-sync.js`이고 승인도 같은 코드로 비교함. 견본은 `templates/`와 `workflow-templates/repo-rule-keeper.yml`
+- `repo-rule-keeper`가 이 PR에 `🧩 HARNESS` 라벨을 붙임. 새 저장소에 적용할 때는 라벨을 먼저 만듦(없으면 GitHub가 기본 색으로 만듦)
 - 규칙은 engineering-playbook `conventions/code-review.md` "하네스 동기화 PR"
 
 시험 방법
