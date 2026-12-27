@@ -1,8 +1,8 @@
-# docs-approve: 짧은 문서 PR(.md만 추가·수정, 20줄 이하)과 장애 hotfix PR을 조직 GitHub App doguri-approvebot이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
+# docs-approve: 짧은 문서 PR(.md만 추가·수정, 20줄 이하), 장애 hotfix PR, 견본과 같은 하네스 동기화 PR을 조직 GitHub App doguri-approvebot이 승인하는 재사용 워크플로 원본(workflow_call). 직접 실행되지 않음
 # 호출 파일 견본: workflow-templates/docs-approve.yml (저장소 .github/workflows/에 같은 이름으로 복사)
 # 규칙: engineering-playbook conventions/code-review.md "봇 승인 대상 PR"
 #
-# 승인만 함. 필수 검사 확인과 머지는 작성자가 함. 판정 조건은 .github/scripts/docs-approve.js
+# 승인만 함. 필수 검사 확인과 머지는 작성자가 함. 판정 조건은 .github/scripts/docs-approve.js(하네스 동기화 PR은 harness-sync.js와 견본도 씀)
 # 호출 파일은 pull_request_target을 씀. PR의 코드는 받지도 실행하지도 않고, 검사 코드는 조직 .github 저장소의 이 워크플로 파일과 같은 커밋(job.workflow_sha)에서 받음
 # 앱 토큰은 개인 키 없이 workload federation(OIDC)으로 승인 대상일 때만 이 저장소용으로 받음. 앱 정책의 job_workflow_ref는 이 파일의 @refs/tags/v1만 허용함
 name: docs-approve (reusable)
@@ -21,7 +21,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with: { repository: BOAZ-website/.github, ref: "${{ job.workflow_sha || 'job-workflow-sha-missing' }}", path: .docs-approve, sparse-checkout: .github/scripts, persist-credentials: false }
+        with: { repository: BOAZ-website/.github, ref: "${{ job.workflow_sha || 'job-workflow-sha-missing' }}", path: .docs-approve, sparse-checkout: ".github/scripts\ntemplates\nworkflow-templates", persist-credentials: false }
 
       - name: 판정
         id: judge

@@ -78,6 +78,7 @@ BOAZ-website 조직의 모든 저장소가 공유하는 GitHub 재사용 워크�
 node .github/scripts/repo-rule-keeper.test.js
 node .github/scripts/coverage-summary.test.js
 node .github/scripts/docs-approve.test.js
+node .github/scripts/harness-sync.test.js
 ```
 
 ## 주의점

@@ -1,6 +1,7 @@
 // 문서 PR 봇 승인 판정과 승인·재확인 확인. 실행: node .github/scripts/docs-approve.test.js
 'use strict';
 const assert = require('assert');
+const harness = require('./harness-sync.js');
 const { judge, judgeHotfix, closesNumber, check, approve } = require('./docs-approve.js');
 
 const BOT = 'doguri-approvebot[bot]';
@@ -208,6 +209,83 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
   }
   // 승인 직후 조건을 벗어나면 취소함
   f = fake({ prs: [hotfixPr((p) => { p.title = '[Fix] x'; })], files: code });
+  await approve(f.args);
+  assert.strictEqual(f.calls.dismiss.length, 1);
+
+  // 하네스 동기화 PR: 바뀐 파일이 merge base에서 plan을 돌린 결과와 같아야 함
+  const templates = harness.loadTemplates();
+  const sync = (edit) => pr((p) => {
+    Object.assign(p, { number: 7, user: { login: harness.BOT, type: 'Bot' } });
+    p.head.ref = harness.BRANCH;
+    p.base.repo.name = 'sample';
+    edit?.(p);
+  });
+  const blob = (path, content, mode = '100644') => ({ path, mode, type: 'blob', sha: harness.blobSha(content) });
+  const AGENTS = `# AGENTS.md\n\n${templates.blocks[0]}\n\n${templates.blocks[1]}\n`;
+  const stale = AGENTS.replace('## 필수', '## 옛 필수');
+  const keep = blob('src/a.js', 'x');
+  // 고칠 것: AGENTS.md, CLAUDE.md, 훅, PR 템플릿, CODEOWNERS, keeper
+  const before = [keep, blob('AGENTS.md', stale)];
+  const good = [keep, blob('AGENTS.md', AGENTS), blob('CLAUDE.md', templates.claude),
+    blob('.githooks/commit-msg', templates.hook, '100755'), blob('.github/PULL_REQUEST_TEMPLATE.md', templates.prTemplate)];
+  const made = (author = harness.BOT, committer = 'web-flow', verified = true) => ({ author: { login: author }, committer: { login: committer }, commit: { verification: { verified } } });
+  const commits = [made(), made(harness.BOT, harness.BOT)];
+  const judged = async ({ p = sync(), head = good, base = before, list = commits, total = list.length, behind = 0, cut, prs = [p] } = {}) => {
+    const fakes = fake({ prs });
+    const rest = fakes.args.github.rest;
+    rest.repos.compareCommitsWithBasehead = async (a) => {
+      fakes.calls.compare.push(a.basehead);
+      return { data: { commits: list, total_commits: total, behind_by: behind, merge_base_commit: { sha: 'm1' } } };
+    };
+    rest.git.getTree = async (a) => ({ data: { truncated: cut === a.tree_sha, tree: a.tree_sha === 'm1' ? base : head } });
+    rest.git.getBlob = async () => ({ data: { content: Buffer.from(stale).toString('base64') } });
+    await check(fakes.args);
+    return fakes;
+  };
+  const passes = async (o) => (await judged(o)).calls.outputs.sha === 'h1';
+  assert.ok(await passes());
+  assert.ok(await passes({ head: [keep, blob('AGENTS.md', AGENTS)] }));
+  assert.deepStrictEqual((await judged()).calls.compare, ['dev...h1']);
+
+  const swap = (entry) => [...good.filter((e) => e.path !== entry.path), entry];
+  const refused = {
+    '닫힘': { p: sync((x) => { x.state = 'closed'; }) },
+    'draft': { p: sync((x) => { x.draft = true; }) },
+    '포크': { p: sync((x) => { x.head.repo = { id: 2 }; }) },
+    '저장소 삭제': { p: sync((x) => { x.head.repo = null; }) },
+    '기본 브랜치 아님': { p: sync((x) => { x.base.ref = 'main'; }) },
+    '다른 브랜치': { p: sync((x) => { x.head.ref = 'chore/x'; }) },
+    '다른 봇': { p: sync((x) => { x.user.login = 'other[bot]'; }) },
+    '사람 유형': { p: sync((x) => { x.user.type = 'User'; }) },
+    '사람 커밋': { list: [...commits, made('someone')] },
+    '서명 없는 커밋(작성자 위조)': { list: [made(harness.BOT, 'web-flow', false)] },
+    '사람이 서명한 커밋(작성자 위조)': { list: [made(harness.BOT, 'someone')] },
+    '뒤처진 브랜치': { behind: 1 },
+    '작성자 없는 커밋': { list: [{ ...made(), author: null }] },
+    '커밋 없음': { list: [] },
+    '커밋 잘림': { total: 3 },
+    'base 트리 잘림': { cut: 'm1' },
+    'head 트리 잘림': { cut: 'h1' },
+    '바뀐 파일 없음': { head: before },
+    '내용 다름': { head: swap(blob('AGENTS.md', `${AGENTS}추가\n`)) },
+    '블록 밖 추가': { head: swap(blob('CLAUDE.md', `${templates.claude}x`)) },
+    '훅 모드 다름': { head: swap(blob('.githooks/commit-msg', templates.hook)) },
+    'AGENTS 링크': { head: swap(blob('AGENTS.md', AGENTS, '120000')) },
+    'CODEOWNERS': { head: swap(blob('.github/CODEOWNERS', templates.codeowners)) },
+    '워크플로': { head: swap(blob('.github/workflows/repo-rule-keeper.yml', templates.keeper)) },
+    '다른 파일': { head: swap(blob('src/b.js', 'y')) },
+    '파일 삭제': { head: good.filter((e) => e !== keep) },
+    'AGENTS 삭제': { head: good.filter((e) => e.path !== 'AGENTS.md') },
+    '계획에 없는 수정': { base: [...before, blob('CLAUDE.md', 'mine')] },
+  };
+  for (const [name, o] of Object.entries(refused)) assert.ok(!(await passes(o)), name);
+
+  // 승인 문구와 승인 뒤 재확인
+  f = await judged();
+  await approve(f.args);
+  assert.ok(f.calls.approve[0].body.includes('견본') && f.calls.approve[0].body.includes('Assignee'));
+  assert.strictEqual(f.calls.dismiss.length, 0);
+  f = await judged({ prs: [sync(), sync((x) => { x.head.sha = 'h2'; })] });
   await approve(f.args);
   assert.strictEqual(f.calls.dismiss.length, 1);
 
