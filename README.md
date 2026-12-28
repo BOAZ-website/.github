@@ -1,5 +1,7 @@
 # .github
 
+> 최종 검토일: 2026-12-28
+
 BOAZ 서비스운영팀의 모든 저장소가 함께 쓰는 GitHub 설정을 모아 둔 저장소입니다. PR과 이슈를 검사하는 코드, 승인 봇, 각 저장소에 복사하는 견본 파일이 있습니다.
 
 - 팀 규칙은 [engineering-playbook](https://github.com/BOAZ-website/engineering-playbook)에 있습니다. 이 README와 playbook이 다르면 playbook을 따릅니다.
@@ -157,15 +159,15 @@ Codecov 업로드가 먼저 있어야 합니다. 설정 방법은 playbook [`con
 
 | 저장소 | 규칙 검사 | Dependabot 승인 | 문서 PR 승인 | 커버리지 댓글 | Gradle 등록 | 하네스 동기화 |
 |---|---|---|---|---|---|---|
-| backend | 공개용 | ✅ | ✅ | ✅ | ✅ | ✅ |
-| frontend | 공개용 | ✅ | ✅ | ✅ | - | ✅ |
-| frontend_admin | 공개용 | ✅ | ✅ | ✅ | - | ✅ |
-| design-system | 공개용 | ✅ | ✅ | ✅ | - | ✅ |
-| product-infra | 공개용 | ✅ (아래 참고) | ✅ | - | - | ✅ |
-| backend-load-test | 공개용 | - | ✅ | - | - | ✅ |
-| engineering-playbook | 공개용 | - | ✅ | - | - | ✅ |
-| .github | 로컬 호출 | - | ✅ | - | - | ✅ |
-| backend-docs | 비공개용 | - | - | - | - | ✅ |
+| backend | 공개용 | 적용 | 적용 | 적용 | 적용 | 적용 |
+| frontend | 공개용 | 적용 | 적용 | 적용 | - | 적용 |
+| frontend_admin | 공개용 | 적용 | 적용 | 적용 | - | 적용 |
+| design-system | 공개용 | 적용 | 적용 | 적용 | - | 적용 |
+| product-infra | 공개용 | 적용 (아래 참고) | 적용 | - | - | 적용 |
+| backend-load-test | 공개용 | - | 적용 | - | - | 적용 |
+| engineering-playbook | 공개용 | 적용 | 적용 | - | - | 적용 |
+| .github | 로컬 호출 | - | 적용 | - | - | 적용 |
+| backend-docs | 비공개용 | - | - | - | - | 적용 |
 | frontend_recruiting_admin | 공개용 | - | - | - | - | - |
 
 product-infra의 minor·patch PR에도 봇 승인은 붙습니다. 다만 `.terraform.lock.hcl`만 바뀐 PR이 아니면 코드 소유자(`CODEOWNERS`에 지정된 팀)의 승인이 더 필요합니다.
@@ -194,7 +196,7 @@ Dependabot 설정, secret scanning, CodeQL처럼 저장소마다 켜는 보안 �
 | 고친 것 | 다른 저장소에 반영되는 시점 |
 |---|---|
 | 원본 워크플로, 액션, 검사 코드 | 조직 Owner가 `v1` 태그를 옮기면 모든 저장소에 바로 반영됩니다 |
-| `templates/AGENTS.md`의 공통 블록 | `v1`을 옮긴 뒤 하네스 동기화가 저장소마다 PR을 올립니다 |
+| `templates/AGENTS.md`의 공통 블록 | `v1`을 옮긴 뒤 하네스 동기화가 적용 저장소마다 PR을 올립니다. engineering-playbook의 `AGENTS.md`는 비교하지 않으므로 필요하면 직접 고칩니다 |
 | 그 밖의 `templates/`, `workflow-templates/` 견본 | 이미 복사한 파일은 바뀌지 않습니다. 저장소마다 직접 PR을 올립니다 |
 | 조직 기본 이슈·PR 템플릿 | `main`에 머지하면 자체 템플릿이 없는 저장소에 바로 적용됩니다 |
 
