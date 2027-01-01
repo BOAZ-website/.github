@@ -23,7 +23,7 @@ const COMPARE_LIMIT = 300; // compare API가 돌려주는 파일 수의 상한. 
 const HARNESS_FILES = ['AGENTS.md', 'CLAUDE.md', '.githooks/commit-msg', '.github/PULL_REQUEST_TEMPLATE.md'];
 
 const isHarness = (pr) => pr.user?.login === harness.BOT && pr.user.type === 'Bot' && pr.head.ref === harness.BRANCH;
-const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main' && pr.base.repo.default_branch !== 'main';
+const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main';
 const pathParts = (path) => path.normalize('NFKC').toLowerCase().split('/');
 
 // 본문의 Closes 이슈 번호. 템플릿의 HTML 주석은 뺌. 1개가 아니면 null
@@ -49,7 +49,7 @@ function judgeHotfix(pr, files, issue) {
   if (!HOTFIX_REPOS.includes(pr.base.repo.name)) return 'hotfix를 봇이 승인하는 저장소가 아님';
   if (!/^\[Hotfix\]\s+\S/i.test(pr.title)) return '제목이 [Hotfix]로 시작하지 않음';
   if (/장애\s*아님/.test(pr.body || '')) return '장애가 아닌 hotfix는 PM이 승인함';
-  if (!issue) return '본문에 Closes로 연결한 이슈가 정확히 1개가 아님';
+  if (!issue) return '본문에 Closes로 연결한 이슈가 정확히 1개가 아니거나 없는 이슈임';
   if (issue.pull_request || issue.state !== 'open' || !/^\[Hotfix\]\s+\S/i.test(issue.title)) return '연결한 이슈가 열린 [Hotfix] 이슈가 아님';
   if (!files?.length || files.length >= COMPARE_LIMIT) return `바뀐 파일이 1~${COMPARE_LIMIT - 1}개가 아님`;
   for (const f of files) {
@@ -123,6 +123,16 @@ async function judgeHarness(github, repo, pr) {
   return null;
 }
 
+// 없는 이슈(404)와 삭제된 이슈(410)는 null. 다른 API 오류는 그대로 던짐
+async function getIssue(github, repo, number) {
+  try {
+    return (await github.rest.issues.get({ ...repo, issue_number: number })).data;
+  } catch (e) {
+    if (e.status === 404 || e.status === 410) return null;
+    throw e;
+  }
+}
+
 // 현재 PR을 읽어 판정함. 파일 목록은 두 커밋을 지정해 받으므로 조회 도중 새 커밋이 올라와도 섞이지 않음
 async function readAndJudge(github, repo, number) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
@@ -130,7 +140,7 @@ async function readAndJudge(github, repo, number) {
   const { data: diff } = await github.rest.repos.compareCommitsWithBasehead({ ...repo, basehead: `${pr.base.sha}...${pr.head.sha}` });
   if (isHotfix(pr)) {
     const number = closesNumber(pr.body);
-    const issue = number && (await github.rest.issues.get({ ...repo, issue_number: number })).data;
+    const issue = number && (await getIssue(github, repo, number));
     return { sha: pr.head.sha, reason: judgeHotfix(pr, diff.files, issue) };
   }
   const { data: tree } = await github.rest.git.getTree({ ...repo, tree_sha: pr.head.sha, recursive: '1' });
