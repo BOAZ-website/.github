@@ -198,6 +198,12 @@ function fake({ prs = [pr()], files = [file('README.md')], reviews = [], dismiss
   await approve(f.args);
   assert.deepStrictEqual([f.calls.outputs.sha, f.calls.issues, f.calls.approve.length, f.calls.dismiss.length], ['h1', [9, 9], 1, 0]);
   assert.ok(f.calls.approve[0].body.includes('사후 리뷰'));
+  // 기본 브랜치가 main인 저장소(product-infra)의 hotfix도 승인하고, 대상이 아닌 저장소의 hotfix는 승인하지 않음
+  for (const [name, count] of [['product-infra', 1], ['engineering-playbook', 0]]) {
+    f = fake({ prs: [hotfixPr((p) => { Object.assign(p.base.repo, { name, default_branch: 'main' }); })], files: [file('envs/prod/main.tf')] });
+    await check(f.args);
+    assert.strictEqual(Object.keys(f.calls.outputs).length, count);
+  }
   f = fake();
   await approve(f.args);
   assert.ok(f.calls.approve[0].body.startsWith('문서만') && f.calls.issues.length === 0);

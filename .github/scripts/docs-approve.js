@@ -23,7 +23,7 @@ const COMPARE_LIMIT = 300; // compare API가 돌려주는 파일 수의 상한. 
 const HARNESS_FILES = ['AGENTS.md', 'CLAUDE.md', '.githooks/commit-msg', '.github/PULL_REQUEST_TEMPLATE.md'];
 
 const isHarness = (pr) => pr.user?.login === harness.BOT && pr.user.type === 'Bot' && pr.head.ref === harness.BRANCH;
-const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main' && pr.base.repo.default_branch !== 'main';
+const isHotfix = (pr) => pr.head.ref.startsWith('hotfix/') && pr.base.ref === 'main';
 const pathParts = (path) => path.normalize('NFKC').toLowerCase().split('/');
 
 // 본문의 Closes 이슈 번호. 템플릿의 HTML 주석은 뺌. 1개가 아니면 null
